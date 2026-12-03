@@ -1,0 +1,28 @@
+# ---- Visual Studio / .NET derleme çıktıları ----
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.log
+
+# ---- NuGet ----
+packages/
+*.nupkg
+
+# ---- GİZLİ BİLGİLER (Föy: Güvenlik ve Gizlilik maddesi) ----
+# Veritabanı bağlantı cümlesi ve yapay zeka API anahtarı bu dosyada tutulacak.
+# Bu dosya ASLA GitHub'a yüklenmez. Repoda sadece örnek dosya (appsettings.example.json) bulunur.
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+
+# ---- Diğer ----
+.DS_Store
+Thumbs.db
