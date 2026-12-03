@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ENTITIES (VARLIKLAR) KATMANI
+    Veritabanındaki tabloların C# karşılığı olan sınıflar burada durur.
+    Bu katman hiçbir katmana bağımlı değildir; diğer tüm katmanlar bunu kullanır.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>SanatMerkezi.Entities</RootNamespace>
+  </PropertyGroup>
+
+</Project>
