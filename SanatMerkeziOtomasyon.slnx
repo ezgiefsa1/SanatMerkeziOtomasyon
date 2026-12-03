@@ -1,3 +1,8 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="docs/SUNUM_NOTLARI.md" />
+    <File Path="README.md" />
+  </Folder>
   <Project Path="SanatMerkezi.Entities/SanatMerkezi.Entities.csproj" Id="2f4effdb-c5cd-4c9d-90ad-49360e66f058" />
 </Solution>
