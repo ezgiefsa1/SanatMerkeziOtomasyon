@@ -8,7 +8,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 
 - C# / .NET 10
 - Windows Forms + DevExpress
-- Entity Framework Core
+- Entity Framework Core 10 (Code First, Migrations)
 - Microsoft SQL Server (LocalDB)
 - Yapay zeka: Gemini API (planlanan)
 - Sürüm kontrolü: Git & GitHub
@@ -18,7 +18,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 | Katman | Görevi | Durum |
 |---|---|---|
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
-| `SanatMerkezi.DataAccess` | EF Core, DbContext, Repository | ⏳ |
+| `SanatMerkezi.DataAccess` | EF Core, DbContext, tablo yapılandırmaları, migration | 🔄 Devam ediyor |
 | `SanatMerkezi.Business` | İş kuralları, doğrulama, yapay zeka servisi | ⏳ |
 | `SanatMerkezi.UI` | DevExpress arayüzü | ⏳ |
 
@@ -40,6 +40,29 @@ BaseEntity (abstract)
     └── MuzeKartBilet
 ```
 
+## Veritabanı Tabloları
+
+| Tablo | Açıklama | İlişki |
+|---|---|---|
+| Merkezler | Kurumun şubeleri | 1 merkez → N sergi, N etkinlik |
+| Sanatcilar | Koleksiyondaki eserlerin sanatçıları | 1 sanatçı → N eser |
+| Eserler | Koleksiyondaki sanat eserleri | N eser ↔ N sergi |
+| Sergiler | Merkezlerde açılan sergiler (bitiş tarihi boşsa kalıcı) | |
+| SergiEserleri | Eser-Sergi çoka-çok ara tablosu | |
+| Etkinlikler | Rehberli tur, atölye, söyleşi vb. | 1 etkinlik → N bilet |
+| Ziyaretciler | Bilet alan ziyaretçiler | 1 ziyaretçi → N bilet |
+| Biletler | Satılan biletler (Tam / Öğrenci / Müzekart tek tabloda) | |
+| Personeller | Uygulamaya giriş yapan çalışanlar | |
+
 ## Kurulum
 
-*(Veri erişim katmanı tamamlandığında eklenecek.)*
+1. Depoyu klonlayın ve `SanatMerkeziOtomasyon.slnx` dosyasını Visual Studio 2026 ile açın.
+2. Araçlar → NuGet Paket Yöneticisi → Paket Yöneticisi Konsolu'nu açın, **Varsayılan proje** olarak `SanatMerkezi.DataAccess` seçin ve çalıştırın:
+   ```
+   Update-Database -Project SanatMerkezi.DataAccess -StartupProject SanatMerkezi.DataAccess
+   ```
+   Veritabanı (`SanatMerkeziDb`) SQL Server LocalDB üzerinde oluşturulur.
+
+## Veri Kaynağı
+
+Uygulamadaki örnek veriler, İzmir'deki Arkas Sanat merkezlerinin internet sitesindeki ([arkassanat.com](https://arkassanat.com)) bilgilerden uyarlanmıştır. Fiyat ve kontenjan bilgileri örnek amaçlıdır. Proje eğitim amaçlı olup kurumla bir bağlantısı yoktur.

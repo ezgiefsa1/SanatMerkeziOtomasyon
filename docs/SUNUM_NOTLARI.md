@@ -93,3 +93,85 @@ C: Yok. `[NotMapped]` ile işaretledim. Ad ve Soyad'dan anında hesaplanıyor, s
 
 **S: Şifreleri nasıl saklıyorsun?**
 C: Açık metin olarak değil, SHA-256 özeti (hash) olarak. Girişte yazılan şifrenin özeti alınıp karşılaştırılıyor. (Kodunu 5. gün yazacağız.)
+
+---
+
+## GÜN 2: Veri Erişim Katmanı (DataAccess) ve veritabanının oluşturulması
+
+### Ne yaptık?
+
+1. `SanatMerkezi.DataAccess` adlı ikinci projeyi ekledik ve ona `SanatMerkezi.Entities` referansı verdik.
+2. NuGet'ten **Entity Framework Core 10** paketlerini kurduk (SqlServer, Tools, Design).
+3. `SanatMerkeziContext` sınıfını yazdık: C# sınıfları ile veritabanı arasındaki köprü.
+4. Her tablonun kurallarını (zorunlu alan, uzunluk, ilişki) ayrı **yapılandırma sınıflarında** yazdık.
+5. **Migration** ile veritabanını SQL Server LocalDB'de oluşturduk.
+6. Kalıcı sergiler için `Sergi.BitisTarihi` alanını boş bırakılabilir (`DateTime?`) yaptık.
+
+### Entity Framework Core nedir? (Hoca sorabilir)
+
+Bir **ORM** (Object-Relational Mapping / Nesne-İlişkisel Eşleme) aracıdır. C# nesneleri ile veritabanı tablolarını birbirine eşler:
+
+| C# tarafı | Veritabanı tarafı |
+|---|---|
+| `class Merkez` | `Merkezler` tablosu |
+| `Merkez.Ad` property'si | `Ad` sütunu |
+| `new Merkez { ... }` nesnesi | Bir satır |
+| `Eser.SanatciId` | Yabancı anahtar (foreign key) |
+
+Avantajı: SQL yazmadan `context.Merkezler.Add(merkez); context.SaveChanges();` diyerek kayıt ekleriz. EF Core bunu arka planda `INSERT INTO Merkezler ...` komutuna çevirir.
+
+**Code First yaklaşımı:** Önce C# sınıflarını yazdık, veritabanını EF Core onlardan oluşturdu. (Tersi "Database First": önce veritabanı tasarlanır, sınıflar ondan üretilir.)
+
+### Migration nedir?
+
+Veritabanı şemasının **sürüm geçmişi**. Kod için Git ne ise, veritabanı yapısı için migration odur.
+
+- `Add-Migration IlkKurulum` → Sınıflara bakıp "veritabanını bu hale getirmek için ne gerekiyor" sorusunun cevabını C# dosyası olarak yazar (`Migrations` klasörü).
+- `Update-Database` → O dosyayı çalıştırır, tablolar SQL Server'da oluşur.
+
+İleride bir sınıfa alan eklersek yeni bir migration açarız; EF Core sadece farkı uygular, mevcut veriler silinmez.
+
+### Bu katmandaki OOP kavramları
+
+| Kavram | Nerede | Anlatım |
+|---|---|---|
+| **Kalıtım + override** | `SanatMerkeziContext : DbContext` | EF Core'un hazır sınıfından türettik, `OnConfiguring` ve `OnModelCreating` metotlarını ezdik. |
+| **Arayüz (interface)** | `IEntityTypeConfiguration<T>` | Her tablo yapılandırma sınıfı bu arayüzü uyguluyor, yani `Configure` metodunu yazmayı taahhüt ediyor. |
+| **Generic + kısıt** | `KisiYapilandirmasi<T> where T : Kisi` | Ad/Soyad kuralları bir kez yazıldı; T yalnızca Kisi'den türeyen sınıflar olabilir. |
+| **Soyut sınıf + virtual/base** | `SanatciYapilandirmasi.Configure` | Önce `base.Configure(builder)` ile ortak kurallar, sonra sanatçıya özel kurallar. |
+| **static sınıf** | `VeritabaniAyarlari` | Nesnesi oluşturulmaz; uygulama boyunca tek bir bağlantı ayarı tutar. |
+
+### Önemli tasarım kararları
+
+**1. Silme davranışı neden `Restrict`?**
+Varsayılan davranış "Cascade" olsaydı bir merkezi silince ona bağlı bütün sergiler, etkinlikler ve satılmış biletler de silinirdi. `Restrict` ile bağlı kaydı olan bir merkez silinemez. Ayrıca SQL Server, aynı tabloya iki farklı yoldan zincirleme silme gelmesine (Merkez → Etkinlik ve Merkez → Sergi → Etkinlik) izin vermiyor; Restrict bu hatayı da önlüyor.
+
+**2. Bilet türleri tek tabloda (TPH)**
+`TamBilet`, `OgrenciBilet`, `MuzeKartBilet` tek `Biletler` tablosunda. `BiletTipi` sütunu ("Tam", "Ogrenci", "MuzeKart") satırın hangi sınıfa ait olduğunu söylüyor. Veritabanında Biletler tablosunu açıp bu sütunu gösterebilirsin.
+
+**3. Çoka-çok ara tablo**
+`SergiEserleri` tablosunu biz yazmadık. EF Core, `Eser.Sergiler` ve `Sergi.Eserler` listelerini görünce otomatik oluşturdu. İçinde sadece iki sütun var: `EserlerId`, `SergilerId`.
+
+**4. Bağlantı cümlesi neden kodda?**
+Varsayılan LocalDB bağlantısında şifre yok (Windows oturumuyla bağlanıyor), yani gizli bilgi değil. Arayüz katmanını yazdığımızda gerçek değer `appsettings.json` dosyasından okunacak ve o dosya `.gitignore`'da olduğu için GitHub'a gitmeyecek.
+
+**5. Gerçek kurumdan uyarlanmış örnek veriler**
+Örnek veriler (3. gün), İzmir'deki Arkas Sanat merkezlerinin internet sitesindeki bilgilerden uyarlanacak. Merkez adlarından kurum adı çıkarıldı; fiyat ve kontenjanlar örnek amaçlı. Raporda kaynak olarak belirtilecek.
+
+### Oluşan tablolar
+
+`Merkezler`, `Sanatcilar`, `Eserler`, `Sergiler`, `SergiEserleri` (ara tablo), `Etkinlikler`, `Ziyaretciler`, `Biletler`, `Personeller` ve EF Core'un migration geçmişini tuttuğu `__EFMigrationsHistory`.
+
+### Hocanın sorabileceği sorular
+
+**S: Neden ADO.NET değil de EF Core kullandın?**
+C: ADO.NET'te her işlem için SQL komutunu elle yazmam, parametreleri tek tek eklemem ve gelen satırları elle nesneye çevirmem gerekirdi. EF Core bunları otomatik yapıyor, kod daha kısa ve hata riski daha düşük. Ayrıca LINQ ile tür güvenli sorgu yazabiliyorum; sütun adını yanlış yazarsam derleme hatası alırım.
+
+**S: Tabloları nasıl oluşturdun?**
+C: Code First yaklaşımıyla. Sınıfları ve kurallarını yazdım, `Add-Migration` ile migration oluşturdum, `Update-Database` ile veritabanına uyguladım.
+
+**S: `Kisi` için neden tablo yok?**
+C: `Kisi` soyut bir sınıf ve hiçbir DbSet'te yok. EF Core onu tablo olarak eşlemiyor; Sanatçı, Ziyaretçi ve Personel kendi tablolarında, Kisi'den aldıkları Ad/Soyad sütunlarıyla birlikte duruyor.
+
+**S: Kapsüllemedeki kontrol (negatif kontenjan) veritabanından okurken sorun çıkarmıyor mu?**
+C: Hayır. EF Core, `_kontenjan` gibi alt çizgiyle başlayan özel alanları (backing field) otomatik tanıyor ve veritabanından okurken değeri doğrudan bu alana yazıyor. Kontrol sadece programın içinden değer atanırken çalışıyor.
