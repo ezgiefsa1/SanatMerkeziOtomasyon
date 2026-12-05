@@ -175,3 +175,80 @@ C: `Kisi` soyut bir sınıf ve hiçbir DbSet'te yok. EF Core onu tablo olarak e�
 
 **S: Kapsüllemedeki kontrol (negatif kontenjan) veritabanından okurken sorun çıkarmıyor mu?**
 C: Hayır. EF Core, `_kontenjan` gibi alt çizgiyle başlayan özel alanları (backing field) otomatik tanıyor ve veritabanından okurken değeri doğrudan bu alana yazıyor. Kontrol sadece programın içinden değer atanırken çalışıyor.
+
+---
+
+## GÜN 3: Generic Repository ve örnek veriler
+
+### Ne yaptık?
+
+1. `IRepository<T>` arayüzünü ve onu uygulayan `Repository<T>` sınıfını yazdık: ekle, listele, güncelle, sil işlemleri tüm tablolar için tek yerde.
+2. Etkinliklere özel sorgular için `EtkinlikRepository` yazdık (yaklaşan etkinlikler, satılan bilet sayısı, kalan kontenjan).
+3. Veritabanını gerçek bir kurumdan uyarlanmış örnek verilerle doldurduk: 7 merkez, 15 sanatçı, 14 eser, 6 sergi, 24 etkinlik, 10 ziyaretçi, 2 personel ve satılmış biletler.
+
+### Repository deseni nedir? (Hoca kesin sorar)
+
+Veritabanı işlemlerini tek bir sınıfta toplayan bir tasarım desenidir. Üst katmanlar "nasıl" kaydedildiğini bilmez, sadece "kaydet" der.
+
+```csharp
+using var context = new SanatMerkeziContext();
+IRepository<Merkez> repo = new Repository<Merkez>(context);
+
+repo.Ekle(new Merkez { Ad = "Sanat Merkezi Urla" });
+List<Merkez> hepsi = repo.TumunuGetir();
+List<Eser> eserler = new Repository<Eser>(context).TumunuGetir(e => e.Sanatci);  // sanatçısıyla birlikte
+```
+
+### Bu katmandaki OOP kavramları
+
+| Kavram | Nerede | Anlatım |
+|---|---|---|
+| **Generic sınıf ve arayüz** | `IRepository<T>`, `Repository<T>` | Ekle/sil/güncelle kodu bir kez yazıldı, 8 tablonun hepsinde kullanılıyor. |
+| **Generic kısıt** | `where T : BaseEntity` | T sadece bir varlık olabilir; `Repository<string>` derleme hatası verir. Her T'nin `Id`'si olduğu garanti. |
+| **Arayüz** | `IRepository<T>` | Üst katmanlar somut sınıfa değil arayüze bağlanacak. Yarın veri erişim yöntemi değişse servisler etkilenmez. |
+| **Arayüz kalıtımı** | `IEtkinlikRepository : IRepository<Etkinlik>` | Genel metotları devralıp etkinliğe özel metotlar ekliyor. |
+| **Generic sınıftan kalıtım** | `EtkinlikRepository : Repository<Etkinlik>` | Ekle/Sil'i yeniden yazmadan kullanıyor, sadece özel sorguları ekliyor. |
+| **protected** | `_context`, `Tablo`, `SorguHazirla` | Dışarıdan erişilemez ama alt sınıflar kullanabilir. |
+| **virtual** | `TumunuGetir`, `Ekle`, `Sil`... | Alt sınıflar gerekirse davranışı değiştirebilir. |
+| **static sınıf** | `OrnekVeriYukleyici` | Nesnesi oluşturulmayan, tek görevli yardımcı sınıf. |
+| **Çok biçimlilik (tekrar)** | Örnek bilet satışı | `BiletFabrikasi.Olustur(tur)` ile üretilen nesnenin `FiyatHesapla()` metodu, öğrenciye 200 ₺, müzekartlıya 0 ₺, diğerlerine 400 ₺ hesaplıyor. |
+
+### LINQ ve lambda ifadeleri
+
+`repo.Filtrele(s => s.MerkezId == 3)` gibi yazımlarda `s => s.MerkezId == 3` bir **lambda ifadesi**dir: "her s için, MerkezId'si 3 mü?" anlamına gelir. EF Core bu ifadeyi SQL'e çevirir: `WHERE MerkezId = 3`. Bu yüzden parametre türü `Func` değil `Expression<Func<...>>`: EF Core ifadeyi çalıştırmıyor, okuyup SQL'e dönüştürüyor.
+
+`Include(e => e.Sanatci)` → SQL'deki `JOIN`: eserlerle birlikte sanatçı bilgisini de tek sorguda getirir.
+
+### Örnek veriler nereden geldi?
+
+| Veri | Kaynak |
+|---|---|
+| 7 merkez, adresler, ziyaret saatleri | arkassanat.com İletişim ve Ziyaret sayfaları ("Arkas" adı çıkarıldı) |
+| Sergiler | Güncel sergiler (Lumina, Türk Resmi, Anadolu Halıları, Koleksiyon, Vasarely...) |
+| Etkinlikler | Aralık 2026 programı; tekrarlanan etkinlikler sunum dönemine (Ocak başı) kadar çoğaltıldı |
+| Sanatçılar ve eserler | Koleksiyon sayfası (Courbet, Sisley, Rodin, Dalí, Braque, Şeker Ahmet Paşa...) |
+| Bilet fiyatları | Sitedeki genel giriş ücreti: tam 400 ₺, indirimli 200 ₺. Bu, `OgrenciBilet`'in %50 indirim kuralıyla birebir uyuşuyor. |
+| Ziyaretçiler, personel | Hayali |
+
+**Demoda kullanabileceğin hazır durumlar:**
+- "Aileyle Keşif: Renklerin Sesi" (27 Aralık, Mistral) → kontenjan 8, 8 bilet satılmış: **dolu**. Gişe ekranında kontenjan uyarısını göstermek için.
+- "Koleksiyonda Türk Resmi", "Koleksiyon" gibi sergilerin bitiş tarihi yok: **kalıcı sergi** örneği.
+- Giriş bilgileri: `admin` / `admin123` (yönetici), `gise1` / `gise123` (gişe görevlisi).
+
+### Veriler nasıl yükleniyor?
+
+`SanatMerkeziContext.OnConfiguring` içinde EF Core'un `UseSeeding` özelliğini kullandık. `Update-Database` komutu ya da uygulama açılışı sırasında `OrnekVeriYukleyici.Yukle()` otomatik çağrılıyor. Merkezler tablosu doluysa hiçbir şey yapmıyor, yani veriler iki kez eklenmiyor.
+
+### Hocanın sorabileceği sorular
+
+**S: Repository kullanmasaydın ne olurdu?**
+C: Her ekranda ve serviste `context.Merkezler.Add(...)`, `context.SaveChanges()` gibi kodları tekrar tekrar yazmam gerekirdi. Repository ile bu işlemler tek yerde; bir değişiklik gerekirse sadece orayı düzeltirim.
+
+**S: `Repository<T>` ve `EtkinlikRepository` arasındaki fark ne?**
+C: `Repository<T>` her tabloda ortak olan işleri yapıyor. `EtkinlikRepository` ondan kalıtım alıyor, ortak işleri hazır kullanıyor ve sadece etkinliklere özel sorguları ekliyor (kalan kontenjan gibi).
+
+**S: Şifreleri nasıl sakladın?**
+C: SHA-256 özeti olarak. Örneğin "admin123" veritabanında `240be518...` şeklinde duruyor. Özetten şifreye geri dönülemez. Girişte yazılan şifrenin özeti alınıp bu değerle karşılaştırılacak (5. gün).
+
+**S: Veriler gerçek mi?**
+C: Merkez, sergi, etkinlik, sanatçı ve eser bilgileri Arkas Sanat'ın sitesinden uyarlandı, kurum adını çıkardım. Ziyaretçiler ve personel hayali, atölye ücretleri ve kontenjanlar örnek. Raporda kaynak olarak belirttim.

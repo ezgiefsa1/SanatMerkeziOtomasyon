@@ -18,7 +18,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 | Katman | Görevi | Durum |
 |---|---|---|
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
-| `SanatMerkezi.DataAccess` | EF Core, DbContext, tablo yapılandırmaları, migration | 🔄 Devam ediyor |
+| `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
 | `SanatMerkezi.Business` | İş kuralları, doğrulama, yapay zeka servisi | ⏳ |
 | `SanatMerkezi.UI` | DevExpress arayüzü | ⏳ |
 
@@ -61,7 +61,14 @@ BaseEntity (abstract)
    ```
    Update-Database -Project SanatMerkezi.DataAccess -StartupProject SanatMerkezi.DataAccess
    ```
-   Veritabanı (`SanatMerkeziDb`) SQL Server LocalDB üzerinde oluşturulur.
+   Veritabanı (`SanatMerkeziDb`) SQL Server LocalDB üzerinde oluşturulur ve örnek verilerle doldurulur.
+
+### Örnek giriş bilgileri
+
+| Kullanıcı adı | Şifre | Rol |
+|---|---|---|
+| admin | admin123 | Yönetici |
+| gise1 | gise123 | Gişe Görevlisi |
 
 ## Veri Kaynağı
 
