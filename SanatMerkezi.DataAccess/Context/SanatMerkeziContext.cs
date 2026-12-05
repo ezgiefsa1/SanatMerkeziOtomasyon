@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SanatMerkezi.DataAccess.OrnekVeri;
 using SanatMerkezi.Entities;
 using SanatMerkezi.Entities.Biletler;
 using SanatMerkezi.Entities.Kisiler;
@@ -48,12 +49,25 @@ namespace SanatMerkezi.DataAccess.Context
         /// <summary>
         /// Hangi veritabanına bağlanılacağını belirler.
         /// IsConfigured kontrolü: dışarıdan ayar verilmişse (2. yapıcı) onu bozmamak için.
+        ///
+        /// UseSeeding / UseAsyncSeeding (EF Core 9 ile gelen özellik):
+        /// "Update-Database" komutu çalıştığında ya da uygulama veritabanını hazırlarken
+        /// (Database.Migrate) örnek veri yükleyici otomatik çağrılır.
+        /// Yükleyici veritabanı doluysa hiçbir şey yapmaz.
         /// </summary>
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             if (!optionsBuilder.IsConfigured)
             {
-                optionsBuilder.UseSqlServer(VeritabaniAyarlari.BaglantiCumlesi);
+                optionsBuilder
+                    .UseSqlServer(VeritabaniAyarlari.BaglantiCumlesi)
+                    .UseSeeding((context, _) =>
+                        OrnekVeriYukleyici.Yukle((SanatMerkeziContext)context))
+                    .UseAsyncSeeding((context, _, _) =>
+                    {
+                        OrnekVeriYukleyici.Yukle((SanatMerkeziContext)context);
+                        return Task.CompletedTask;
+                    });
             }
         }
 

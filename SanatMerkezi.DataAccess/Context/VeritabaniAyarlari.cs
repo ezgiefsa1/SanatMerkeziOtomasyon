@@ -19,6 +19,6 @@ namespace SanatMerkezi.DataAccess.Context
     public static class VeritabaniAyarlari
     {
         public static string BaglantiCumlesi { get; set; } =
-            @"Server=(localdb)\MSSQLLocalDB;Database=SanatMerkeziDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
+            @"Server=(localdb)\MSSQLLocalDB;Database=SanatMerkeziDb;Trusted_Connection=True;TrustServerCertificate=True";
     }
 }
