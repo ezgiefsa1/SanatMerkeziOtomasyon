@@ -19,7 +19,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 |---|---|---|
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
 | `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
-| `SanatMerkezi.Business` | İş kuralları, doğrulama, yapay zeka servisi | ⏳ |
+| `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları | 🔄 Devam ediyor |
 | `SanatMerkezi.UI` | DevExpress arayüzü | ⏳ |
 
 ## Sınıf Hiyerarşisi
@@ -57,7 +57,12 @@ BaseEntity (abstract)
 ## Kurulum
 
 1. Depoyu klonlayın ve `SanatMerkeziOtomasyon.slnx` dosyasını Visual Studio 2026 ile açın.
-2. Araçlar → NuGet Paket Yöneticisi → Paket Yöneticisi Konsolu'nu açın, **Varsayılan proje** olarak `SanatMerkezi.DataAccess` seçin ve çalıştırın:
+2. Çözüm klasöründeki `appsettings.example.json` dosyasını **`appsettings.json`** adıyla kopyalayın ve bağlantı cümlesini yazın. Yerel LocalDB için:
+   ```
+   Server=(localdb)\\MSSQLLocalDB;Database=SanatMerkeziDb;Trusted_Connection=True;TrustServerCertificate=True
+   ```
+   > `appsettings.json` gizli bilgiler içerdiği için `.gitignore` ile depodan hariç tutulmuştur.
+3. Araçlar → NuGet Paket Yöneticisi → Paket Yöneticisi Konsolu'nu açın, **Varsayılan proje** olarak `SanatMerkezi.DataAccess` seçin ve çalıştırın:
    ```
    Update-Database -Project SanatMerkezi.DataAccess -StartupProject SanatMerkezi.DataAccess
    ```

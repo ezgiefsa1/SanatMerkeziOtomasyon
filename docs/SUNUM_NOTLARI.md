@@ -252,3 +252,129 @@ C: SHA-256 özeti olarak. Örneğin "admin123" veritabanında `240be518...` şek
 
 **S: Veriler gerçek mi?**
 C: Merkez, sergi, etkinlik, sanatçı ve eser bilgileri Arkas Sanat'ın sitesinden uyarlandı, kurum adını çıkardım. Ziyaretçiler ve personel hayali, atölye ücretleri ve kontenjanlar örnek. Raporda kaynak olarak belirttim.
+
+---
+
+## GÜN 4: Föy kontrolü, ayar dosyası, eser alanları ve Business katmanı
+
+### Föy kontrolü sonucu yapılan iki düzeltme
+
+**1. Bağlantı cümlesi koddan çıkarıldı (föy kuralı)**
+Föy: *"Kod içinde parola, API anahtarı veya bağlantı dizesi paylaşmayın; bunları repoya yüklemeyin."*
+- Bağlantı cümlesi artık çözüm klasöründeki `appsettings.json` dosyasında. Bu dosya `.gitignore`'da, GitHub'a gitmiyor.
+- Repoda sadece içi boş şablon var: `appsettings.example.json`. Projeyi indiren kişi kopyalayıp kendi değerini yazıyor.
+- `UygulamaAyarlari` sınıfı dosyayı, programın çalıştığı klasörden başlayıp üst klasörlere çıkarak arıyor. Dosya yoksa "şablonu kopyalayın" diyen açıklayıcı bir hata veriyor.
+- 11. günde yapay zeka API anahtarı da aynı dosyaya girecek.
+
+**2. Koleksiyon ekran tasarımına göre Eser'e iki alan eklendi**
+- `Gorsel` (`byte[]`, SQL Server'da `varbinary(max)`): resim dosyası doğrudan veritabanında. Uygulama başka bilgisayara taşınınca resimler kaybolmuyor.
+- `Durum` (`EserDurumu` enum): Depoda, Sergide, Restorasyonda, Ödünç verildi.
+- Yeni migration: `EserGorselVeDurum`. İçinde sadece iki `AddColumn` komutu var. **Migration'ın değeri burada görünüyor:** tabloyu silip baştan kurmadan sadece farkı uyguluyor.
+
+### Business (İş Kuralları) katmanı nedir?
+
+Arayüz ile veritabanı arasındaki "kontrol noktası":
+
+```
+UI (form)  ──►  Servis: kurallar uygun mu?  ──►  Repository  ──►  Veritabanı
+                     │
+                     └── uygun değilse: DogrulamaException ("Bitiş tarihi başlangıçtan önce olamaz")
+```
+
+Arayüz hiçbir zaman doğrudan veritabanına gitmeyecek, her zaman servisi çağıracak.
+
+### Şablon Metot (Template Method) deseni: `BaseServis<T>`
+
+Projenin en önemli tasarım kararlarından biri. Sunumda mutlaka anlat.
+
+```csharp
+public abstract class BaseServis<T> where T : BaseEntity
+{
+    public virtual void Ekle(T varlik)
+    {
+        DogrulaVeyaFirlat(varlik);          // 1. adım: doğrula
+        Calistir(repo => repo.Ekle(varlik)); // 2. adım: kaydet
+    }
+
+    protected abstract void Dogrula(T varlik, List<string> hatalar);  // kurallar alt sınıfta
+}
+
+public class SergiServisi : BaseServis<Sergi>
+{
+    protected override void Dogrula(Sergi sergi, List<string> hatalar)
+    {
+        if (sergi.BitisTarihi < sergi.BaslangicTarihi)
+            hatalar.Add("Bitiş tarihi başlangıç tarihinden önce olamaz.");
+    }
+}
+```
+
+**Anlatım:** "Ekleme işleminin adımları her tablo için aynı: önce doğrula, sonra kaydet. Bu adımları ata sınıfta bir kez yazdım. Ama 'doğrula' adımının içeriği her tabloda farklı, o yüzden `Dogrula` metodunu `abstract` bıraktım ve her servis kendi kurallarını yazdı. `Ekle` çağrıldığında hangi `Dogrula`'nın çalışacağı nesnenin türüne göre belirleniyor. Bu çok biçimlilik."
+
+### Servisler ve kuralları
+
+| Servis | Önemli kurallar |
+|---|---|
+| `MerkezServisi` | Ad zorunlu, aynı adda iki merkez olamaz, telefon 10-11 hane |
+| `SanatciServisi` | Doğum yılı 1000 ile bu yıl arası, ölüm yılı doğumdan önce olamaz |
+| `EserServisi` | Ad ve sanatçı zorunlu, eser yılı gelecekte olamaz, **eser sanatçının doğumundan önce yapılmış olamaz**, görsel en fazla 5 MB |
+| `SergiServisi` | Ad ve merkez zorunlu, bitiş tarihi başlangıçtan önce olamaz (kalıcı sergide atlanır). Ayrıca çoka-çok ilişkiyi yöneten `EserleriAyarla` |
+| `EtkinlikServisi` | Kontenjan en az 1, süre 1-600 dk, yeni etkinlik geçmiş tarihe eklenemez, **bağlı sergi aynı merkezde ve o tarihte açık olmalı**, **kontenjan satılan bilet sayısının altına düşürülemez** |
+| `ZiyaretciServisi` | Telefon veya e-postadan en az biri, e-posta formatı (Regex), bülten için e-posta zorunlu. Ayrıca gişe için `Ara` |
+
+### Özel istisna (exception) sınıfları
+
+```
+Exception (.NET)
+  └── SanatMerkeziException          ← projenin tüm iş hatalarının atası
+        ├── DogrulamaException       ← girilen veri kurallara uymuyor (birden fazla mesaj taşır)
+        ├── KayitBulunamadiException ← Id'si verilen kayıt yok
+        ├── IliskiliKayitException   ← bağlı kaydı olduğu için silinemez
+        └── KontenjanDoluException   ← kontenjan dolu (etkinlik adı, kalan yer bilgisini taşır)
+```
+
+**Neden kendi istisnalarımız?** Arayüz hatanın **türüne** göre farklı davranabiliyor:
+
+```csharp
+try
+{
+    sergiServisi.Ekle(sergi);
+}
+catch (DogrulamaException ex)      // kullanıcı hatası: sarı uyarı, hangi alanlar yanlış
+{ ... }
+catch (SanatMerkeziException ex)   // diğer iş kuralı hataları
+{ ... }
+catch (Exception ex)               // beklenmeyen hata: kırmızı mesaj
+{ ... }
+```
+
+**Sıra önemli:** Önce en özel tür (`DogrulamaException`), en sonda en genel (`Exception`). Tersi olursa genel olan her şeyi yakalar, özel bloklar hiç çalışmaz.
+
+**Silme hatasının çevrilmesi:** Bir merkezi silmeye çalıştığımızda ona bağlı sergi varsa SQL Server, Restrict kuralı yüzünden teknik bir hata (`DbUpdateException`) veriyor. `BaseServis.Sil` bu hatayı yakalayıp kullanıcının anlayacağı bir mesajla `IliskiliKayitException`'a çeviriyor: *"Bu merkeze bağlı sergi veya etkinlikler var. Önce onları silin..."*
+
+### Bu katmandaki diğer OOP kavramları
+
+| Kavram | Nerede |
+|---|---|
+| **Soyut generic sınıf** | `BaseServis<T>` |
+| **abstract property** | `KayitTuruAdi`: her servis kendi adını verir ("Merkez", "Sergi") |
+| **virtual property, override** | `SilmeEngeliMesaji`, `ListeIliskileri` (EserServisi sanatçıyı da getirir) |
+| **virtual metot ile bağımlılık değiştirme** | `EtkinlikServisi.RepositoryOlustur` → generic repository yerine `EtkinlikRepository` |
+| **IReadOnlyList** | `DogrulamaException.Hatalar`: dışarıdan okunabilir ama değiştirilemez (kapsülleme) |
+| **static sınıf, Regex** | `DogrulamaKurallari.EmailKontrol` |
+| **using ile kaynak yönetimi** | Her işlemde veritabanı bağlantısı açılıp mutlaka kapatılıyor |
+| **Delegeler (Func, Action)** | `Calistir(repo => repo.Ekle(varlik))`: "repository ile şunu yap" işini parametre olarak veriyoruz |
+
+### Hocanın sorabileceği sorular
+
+**S: Doğrulamayı neden formda değil de serviste yaptın?**
+C: Kurallar formda olsaydı, aynı veriyi kaydeden her ekranda tekrar yazmam gerekirdi; birinde unutursam hatalı veri girerdi. Servisteyse veri hangi ekrandan gelirse gelsin aynı kurallardan geçiyor. Ayrıca katmanlı mimarinin gereği: arayüz sadece göstermekle, iş katmanı kurallarla ilgilenir.
+
+**S: Kapsülleme (Kisi.Ad, Etkinlik.Kontenjan) ile servis doğrulaması arasındaki fark ne?**
+C: Property içindeki kontrol, nesnenin hiçbir zaman geçersiz duruma düşmemesini sağlıyor (negatif kontenjan atanamaz). Servis doğrulaması ise veritabanına bakmayı gerektiren iş kurallarını kontrol ediyor: aynı adda merkez var mı, kaç bilet satılmış, sanatçı ne zaman doğmuş.
+
+**S: Neden tüm hataları tek mesajda topluyorsun?**
+C: Kullanıcı formda üç alanı yanlış doldurduysa, üç kez "kaydet"e basıp her seferinde bir hata görmesin diye. `DogrulamaException` tüm mesajları bir listede taşıyor.
+
+**S: Her işlemde neden yeni bir DbContext açıyorsun?**
+C: Masaüstü uygulamasında bir bağlamı uzun süre açık tutarsam, başka bir ekranda yapılan değişiklikleri göremeyebilirim (eski veri). Her işlemde yeni bağlam açıp `using` ile kapatmak güncel veriyi garanti ediyor ve bağlantının mutlaka kapanmasını sağlıyor.
