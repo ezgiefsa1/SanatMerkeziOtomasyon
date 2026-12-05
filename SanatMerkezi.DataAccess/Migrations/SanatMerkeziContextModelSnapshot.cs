@@ -104,9 +104,15 @@ namespace SanatMerkezi.DataAccess.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int>("Durum")
+                        .HasColumnType("int");
+
                     b.Property<string>("EnvanterNo")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<byte[]>("Gorsel")
+                        .HasColumnType("varbinary(max)");
 
                     b.Property<DateTime>("KayitTarihi")
                         .HasColumnType("datetime2");

@@ -1,3 +1,4 @@
+using SanatMerkezi.Entities.Enumlar;
 using SanatMerkezi.Entities.Kisiler;
 using SanatMerkezi.Entities.Temel;
 
@@ -11,7 +12,7 @@ namespace SanatMerkezi.Entities
     ///   Eser    N ── N Sergi       (ÇOKA-ÇOK: bir eser birçok sergide,
     ///                               bir sergide birçok eser olabilir.
     ///                               EF Core bunun için otomatik olarak
-    ///                               "EserSergi" ara tablosunu oluşturur.)
+    ///                               "SergiEserleri" ara tablosunu oluşturur.)
     /// </summary>
     public class Eser : BaseEntity
     {
@@ -22,12 +23,31 @@ namespace SanatMerkezi.Entities
         public string Aciklama { get; set; }        // Yapay zekanın ürettiği sergi metni buraya kaydedilir
         public string EnvanterNo { get; set; }
 
+        /// <summary>Sergide, depoda, restorasyonda ya da ödünç verilmiş.</summary>
+        public EserDurumu Durum { get; set; } = EserDurumu.Depoda;
+
+        /// <summary>
+        /// Eserin görseli. Resim dosyasının baytları doğrudan veritabanında saklanır
+        /// (SQL Server'da varbinary(max) sütunu). Böylece uygulama başka bir bilgisayara
+        /// taşındığında resimler kaybolmaz. Boş (null) olabilir.
+        /// </summary>
+        public byte[] Gorsel { get; set; }
+
         /// <summary>Yabancı anahtar (Foreign Key) -> Sanatci tablosunun Id'si.</summary>
         public int SanatciId { get; set; }
         public Sanatci Sanatci { get; set; }
 
         /// <summary>Çoka-çok ilişkinin bu taraftaki gezinme özelliği.</summary>
         public List<Sergi> Sergiler { get; set; } = new List<Sergi>();
+
+        /// <summary>Ekranda gösterilecek Türkçe durum metni (veritabanında sütunu yok).</summary>
+        public string DurumMetni => Durum switch
+        {
+            EserDurumu.Sergide => "Sergide",
+            EserDurumu.Restorasyonda => "Restorasyonda",
+            EserDurumu.OduncVerildi => "Ödünç verildi",
+            _ => "Depoda"
+        };
 
         public override string ToString() => Ad;
     }

@@ -45,6 +45,10 @@ namespace SanatMerkezi.DataAccess.Yapilandirmalar
             builder.Property(e => e.Aciklama).HasMaxLength(4000);
             builder.Property(e => e.EnvanterNo).HasMaxLength(30);
 
+            // Görsel: resim dosyasının baytları. varbinary(max) = boyut sınırı olmayan ikili veri.
+            builder.Property(e => e.Gorsel).HasColumnType("varbinary(max)");
+            // Durum (enum) veritabanında sayı olarak tutulur: 0=Depoda, 1=Sergide, 2=Restorasyonda, 3=Ödünç
+
             // Sanatci (1) ---- (N) Eser
             builder.HasOne(e => e.Sanatci)
                    .WithMany(s => s.Eserler)

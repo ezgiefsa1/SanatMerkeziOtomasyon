@@ -31,4 +31,17 @@ namespace SanatMerkezi.Entities.Enumlar
         Yonetici = 1,
         GiseGorevlisi = 2
     }
+
+    /// <summary>
+    /// Eserin şu anki durumu (koleksiyon ekranındaki kartlarda gösterilir).
+    /// Depoda = 0: Yeni eklenen bir eserin varsayılan durumu. Sıfır olması bilinçli:
+    /// C#'ta bir enum alanına değer verilmezse 0 olur, böylece eser kendiliğinden "Depoda" sayılır.
+    /// </summary>
+    public enum EserDurumu
+    {
+        Depoda = 0,
+        Sergide = 1,
+        Restorasyonda = 2,
+        OduncVerildi = 3
+    }
 }

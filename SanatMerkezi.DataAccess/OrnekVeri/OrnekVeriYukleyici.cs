@@ -149,10 +149,19 @@ namespace SanatMerkezi.DataAccess.OrnekVeri
                 BaslangicTarihi = new DateTime(2026, 3, 1),
                 BitisTarihi = null,
                 Aciklama = "16. yüzyıldan 20. yüzyıla Avrupa resim ve heykelinden seçkin örnekler.",
-                Eserler = { karadaGeyikler, saintMammes, balikciKadin, sokrates, kalpGencken, naturmort, opucuk, vals, venus }
+                Eserler = { karadaGeyikler, saintMammes, balikciKadin, sokrates, kalpGencken, naturmort, opucuk, venus }
             };
 
             context.Sergiler.AddRange(lumina, gozSozden, vasarelySergisi, turkResmi, halilar, koleksiyon);
+
+            // Bir sergiye eklenmiş eserlerin durumu "Sergide" olur; diğerleri varsayılan olarak "Depoda".
+            foreach (Sergi sergi in new[] { lumina, turkResmi, koleksiyon })
+                foreach (Eser eser in sergi.Eserler)
+                    eser.Durum = EserDurumu.Sergide;
+
+            // Örnek: bakım için sergiden alınmış, şu an hiçbir sergide olmayan bir eser.
+            vals.Durum = EserDurumu.Restorasyonda;
+            // Görseller boş bırakıldı; uygulamadaki eser ekranından eklenebilir.
 
             // ===================== ETKİNLİKLER =====================
             var etkinlikler = new List<Etkinlik>();
