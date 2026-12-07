@@ -7,7 +7,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 ## Kullanılan Teknolojiler
 
 - C# / .NET 10
-- Windows Forms + DevExpress
+- Windows Forms + DevExpress 26.1 (30 günlük deneme sürümü)
 - Entity Framework Core 10 (Code First, Migrations)
 - Microsoft SQL Server (LocalDB)
 - Yapay zeka: Gemini API (planlanan)
@@ -19,8 +19,8 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 |---|---|---|
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
 | `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
-| `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları | 🔄 Devam ediyor |
-| `SanatMerkezi.UI` | DevExpress arayüzü | ⏳ |
+| `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları, bilet satışı, giriş | ✅ Tamamlandı |
+| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form) | 🔄 Devam ediyor |
 
 ## Sınıf Hiyerarşisi
 
@@ -67,6 +67,9 @@ BaseEntity (abstract)
    Update-Database -Project SanatMerkezi.DataAccess -StartupProject SanatMerkezi.DataAccess
    ```
    Veritabanı (`SanatMerkeziDb`) SQL Server LocalDB üzerinde oluşturulur ve örnek verilerle doldurulur.
+   > Bu adım isteğe bağlıdır: uygulama ilk açılışta veritabanını kendisi de oluşturur.
+4. DevExpress 26.1 bileşenlerinin kurulu olduğundan emin olun ([30 günlük deneme](https://www.devexpress.com/products/try/)).
+5. `SanatMerkezi.UI` projesini başlangıç projesi yapıp çalıştırın (F5).
 
 ### Örnek giriş bilgileri
 

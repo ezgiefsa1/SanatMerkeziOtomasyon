@@ -378,3 +378,105 @@ C: Kullanıcı formda üç alanı yanlış doldurduysa, üç kez "kaydet"e bası
 
 **S: Her işlemde neden yeni bir DbContext açıyorsun?**
 C: Masaüstü uygulamasında bir bağlamı uzun süre açık tutarsam, başka bir ekranda yapılan değişiklikleri göremeyebilirim (eski veri). Her işlemde yeni bağlam açıp `using` ile kapatmak güncel veriyi garanti ediyor ve bağlantının mutlaka kapanmasını sağlıyor.
+
+---
+
+## GÜN 5: Bilet satışı, giriş ve DevExpress kurulumu
+
+### Ne yaptık?
+
+1. `BiletServisi`: bilet satışı, iptal, satış listeleri
+2. `GirisServisi` + `SifreYardimcisi` (SHA-256) + `Oturum`
+3. `SistemServisi`: uygulama açılırken veritabanını hazırlama
+4. `GirisBasarisizException` istisna sınıfı
+5. DevExpress 26.1 deneme sürümü kuruldu (30 gün: 7 Aralık 2026 – 6 Ocak 2027)
+
+### Bilet satışının kuralları (`BiletServisi.BiletSat`)
+
+1. Oturum açık olmalı (satışı kimin yaptığı bilete yazılıyor)
+2. Tek seferde 1–10 bilet
+3. Başlamış ya da geçmiş etkinliğe bilet satılamaz
+4. Öğrenci bileti yalnızca öğrenciye, müzekart bileti yalnızca müzekartlıya
+5. Kontenjan yetmezse `KontenjanDoluException`
+
+**Çok biçimlilik burada gerçekten çalışıyor:**
+```csharp
+Bilet bilet = BiletFabrikasi.Olustur(tur);          // TamBilet / OgrenciBilet / MuzeKartBilet
+bilet.Fiyat = bilet.FiyatHesapla(etkinlik.Ucret);  // hangi kural çalışacağı nesnenin türüne göre
+```
+
+### İşlem (transaction) nedir? (Hoca sorabilir)
+
+Birden fazla veritabanı adımını "ya hepsi ya hiçbiri" olarak çalıştırmak. Bilet satışında önce kalan kontenjan sayılıyor, sonra biletler kaydediliyor. `Serializable` seviyesinde bir işlem, iki gişe aynı anda son kalan yeri satmaya çalışırsa ikisinin birden başarılı olmasını engelliyor. Arada bir hata olursa hiçbir bilet kaydedilmiyor (`Commit` çağrılmadan çıkılırsa işlem geri alınıyor).
+
+### Neden BiletServisi, BaseServis'ten türemedi?
+
+Bilet "formu doldur, kaydet" mantığıyla eklenmiyor; satışın kendine özgü adımları var. BaseServis'teki genel `Ekle()` metodunun bilet için kullanılabilmesi bu kuralları atlatmak olurdu. **Kalıtımı her yerde değil, gerçekten "bir türüdür" ilişkisi olan yerde kullandım** demek, hocaya iyi bir tasarım cevabı.
+
+### Şifre güvenliği
+
+- Şifreler SHA-256 özeti olarak saklanıyor; özetten şifreye geri dönülemiyor.
+- Yanlış kullanıcı adı da yanlış şifre de **aynı mesajı** veriyor ("Kullanıcı adı veya şifre hatalı"). Farklı mesaj verseydik, hangi kullanıcı adlarının var olduğu öğrenilebilirdi.
+- `Oturum.AktifPersonel` → `private set`: dışarıdan değiştirilemez. Oturumu sadece `GirisServisi` açabilir (`internal`).
+
+### Karşılaşılan bir sorun (rapor için örnek)
+
+Bir commit'te `GirisServisi`, henüz eklenmemiş `GirisBasarisizException` sınıfını kullanıyordu ve proje derlenmiyordu. Hata Listesi'nden sebep bulundu, sınıf eklendi ve düzeltme ayrı bir commit olarak gönderildi.
+
+---
+
+## GÜN 6: Arayüz katmanı, giriş ekranı ve ana form
+
+### Ne yaptık?
+
+1. `SanatMerkezi.UI` (Windows Forms, .NET 10) projesi ve `DevExpress.Win.Design` paketi
+2. `Program.cs`: Türkçe kültür, DevExpress teması, veritabanı hazırlığı, giriş → ana form akışı
+3. `GirisForm`: kullanıcı adı ve şifre
+4. `AnaForm`: Ribbon menü, sekmeli ekranlar, durum çubuğu
+5. `AnaPanelForm`: karşılama ve veritabanından gelen 4 özet sayı
+6. `Mesaj` yardımcısı: hataları türüne göre gösterme
+
+### Katmanların uçtan uca bağlantısı
+
+```
+AnaPanelForm (UI)  →  MerkezServisi (Business)  →  Repository<Merkez> (DataAccess)  →  SQL Server
+```
+UI projesi **DataAccess'e referans vermiyor**, sadece Business ve Entities'e. Arayüz veritabanını hiç bilmiyor. Ana paneldeki sayılar görünüyorsa dört katmanın hepsi birlikte çalışıyor demektir.
+
+### DevExpress bileşenleri (föy: "DevExpress zorunlu")
+
+| Bileşen | Nerede | Ne işe yarıyor |
+|---|---|---|
+| `XtraForm` | Tüm formlar | Temaya uyumlu form |
+| `RibbonForm`, `RibbonControl` | Ana form | Office tarzı şerit menü |
+| `XtraTabbedMdiManager` | Ana form | Her ekran ayrı sekmede açılıyor |
+| `RibbonStatusBar` | Ana form | Kullanıcı, veritabanı, tarih |
+| `TextEdit`, `SimpleButton`, `LabelControl`, `PanelControl` | Giriş, ana panel | Form kontrolleri |
+| `XtraMessageBox` | Mesaj yardımcısı | Temaya uyumlu mesaj kutuları |
+| Tema: `WXI` | Program.cs | Windows 11 görünümü |
+
+### Bu katmandaki OOP kavramları
+
+| Kavram | Nerede | Anlatım |
+|---|---|---|
+| **Kalıtım** | `GirisForm : XtraForm`, `AnaForm : RibbonForm` | DevExpress'in hazır formlarından türetildi |
+| **Generic metot + kısıtlar** | `FormAc<T>() where T : Form, new()` | Tek metotla her ekranı açıyor; aynı ekran açıksa ona geçiyor |
+| **Tür desen eşleştirmesi (switch)** | `Mesaj.HataGoster` | Hatanın türüne göre farklı başlık ve simge. Özel türler önce, genel türler sonra |
+| **Kapsülleme** | Formlardaki `private` kontroller | Form dışından metin kutularına erişilemiyor |
+| **Delegeler / lambda** | `Dugme("Ana Panel", "Home", () => FormAc<AnaPanelForm>())` | Düğmenin ne yapacağı parametre olarak veriliyor |
+| **try / catch / finally** | `GirisForm.BtnGiris_Click` | Hata olsa da imleç `finally`'de normale dönüyor |
+
+### Neden formlar tasarımcıyla değil kodla?
+
+Kontroller sürükle-bırak yerine kodla oluşturuldu. Böylece her kontrolün nerede oluşturulduğu ve ne yaptığı tek dosyada okunabiliyor, GitHub'daki değişiklikler de anlaşılır oluyor. (Visual Studio formu açarken tasarımcıyı gösterirse `F7` ile koda geçilir.)
+
+### Hocanın sorabileceği sorular
+
+**S: Program açılırken neler oluyor?**
+C: Türkçe kültür ayarlanıyor, tema yükleniyor, `appsettings.json` kontrol ediliyor, `SistemServisi.VeritabaniniHazirla()` ile eksik migration'lar uygulanıyor (veritabanı yoksa oluşturuluyor ve örnek veriler yükleniyor), sonra giriş formu açılıyor. Giriş başarılıysa ana form.
+
+**S: Aynı ekrana iki kez tıklayınca ne oluyor?**
+C: `FormAc<T>` önce açık sekmelere bakıyor; o türde bir form açıksa yenisini açmak yerine ona geçiyor.
+
+**S: Hatalar arayüzde nasıl gösteriliyor?**
+C: Tüm formlar `Mesaj.HataGoster(ex)` çağırıyor. Bu metot istisnanın türüne bakıyor: doğrulama, kontenjan, giriş gibi kullanıcının düzeltebileceği hatalar sarı uyarı; beklenmeyen hatalar kırmızı hata olarak gösteriliyor. Ayrıca `Application.ThreadException` ile yakalanmamış hatalar da programı çökertmeden gösteriliyor.
