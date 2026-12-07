@@ -17,7 +17,8 @@ namespace SanatMerkezi.Business.Istisnalar
     //             ├── DogrulamaException       (girilen veri kurallara uymuyor)
     //             ├── KayitBulunamadiException (Id'si verilen kayıt yok)
     //             ├── IliskiliKayitException   (bağlı kaydı olduğu için silinemez)
-    //             └── KontenjanDoluException   (etkinliğin kontenjanı dolu)
+    //             ├── KontenjanDoluException   (etkinliğin kontenjanı dolu)
+    //             └── GirisBasarisizException  (kullanıcı adı veya şifre hatalı)
     //
     //  Arayüz tek bir "catch (SanatMerkeziException)" ile bunların hepsini
     //  yakalayabilir. Bu da çok biçimliliğin hata yönetimindeki karşılığıdır.
@@ -99,6 +100,18 @@ namespace SanatMerkezi.Business.Istisnalar
             EtkinlikAdi = etkinlikAdi;
             Kontenjan = kontenjan;
             KalanYer = kalanYer;
+        }
+    }
+
+    /// <summary>
+    /// Kullanıcı adı veya şifre yanlış girildiğinde fırlatılır.
+    /// GÜVENLİK: Mesaj, hangisinin yanlış olduğunu söylemez. "Böyle bir kullanıcı yok"
+    /// deseydik, kötü niyetli biri hangi kullanıcı adlarının var olduğunu öğrenebilirdi.
+    /// </summary>
+    public class GirisBasarisizException : SanatMerkeziException
+    {
+        public GirisBasarisizException(string mesaj) : base(mesaj)
+        {
         }
     }
 }
