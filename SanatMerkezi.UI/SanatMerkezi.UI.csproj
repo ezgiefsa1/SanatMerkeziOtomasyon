@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ARAYÜZ (UI) KATMANI
+    Windows Forms + DevExpress. Sadece ekranlar burada.
+    Veritabanına doğrudan erişmez: Business katmanındaki servisleri çağırır.
+    Bu yüzden referanslarda DataAccess YOK, sadece Business ve Entities var.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SanatMerkezi.UI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Design" Version="26.1.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SanatMerkezi.Business\SanatMerkezi.Business.csproj" />
+    <ProjectReference Include="..\SanatMerkezi.Entities\SanatMerkezi.Entities.csproj" />
+  </ItemGroup>
+
+</Project>
