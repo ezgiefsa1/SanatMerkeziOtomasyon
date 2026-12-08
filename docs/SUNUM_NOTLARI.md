@@ -545,3 +545,57 @@ C: Tek başına bir anlamı yok: hangi tabloyu listeleyeceğini bilmiyor. `Servi
 
 **S: Kontrolleri neden kodla oluşturdun, tasarımcı (designer) kullanmadın?**
 C: Visual Studio tasarımcısı generic ve soyut temel formlardan türeyen formları açamıyor. Ortak temel form kullanmanın getirdiği kod tekrarı azalmasını tasarımcıya tercih ettim.
+
+---
+
+## GÜN 8: Eserler (kart görünümü) ve Sergiler (çoka-çok) ekranları
+
+### Ne yaptık?
+
+1. **Eserler ekranı:** görselli **kart görünümü** (DevExpress `TileView`) ve tablo görünümü arasında geçiş
+2. **Eser penceresi:** sanatçı seçimi (`LookUpEdit`), durum seçimi (`ImageComboBoxEdit`), görsel yükleme (`PictureEdit`)
+3. **Sergiler ekranı** ve **sergi penceresi:** merkez seçimi, tarih seçimi (`DateEdit`), kalıcı sergi seçeneği, **sergideki eserlerin işaretlenmesi** (`CheckedListBoxControl`)
+4. Temel formlara iki genişletme: alt sınıfların kendi düğmesini ekleyebilmesi (`Dugme` artık `protected`) ve kayıttan sonra ek iş yapabilmesi (`virtual KayittanSonra`)
+
+### Ekran tasarımıyla karşılaştırma (Koleksiyon ekranı)
+
+| Tasarımda | Uygulamada |
+|---|---|
+| Görselli eser kartları | `TileView`: görsel, ad, sanatçı, yıl, durum |
+| "Kart Görünümü / Liste Görünümü" düğmeleri | Aynı adlı iki düğme, aynı `GridControl`'ün iki görünümü |
+| Arama kutusu ve filtreler | Arama kutusu iki görünümde de; tablo görünümünde sütun filtreleri |
+| Eser detayı: ad, sanatçı, yıl, teknik, sergi | Düzenleme penceresi (+ envanter no, boyut, durum, görsel) |
+| Yapay zeka ile sergi metni | `Aciklama` alanı hazır; düğme 11. günde eklenecek |
+
+### Çoka-çok ilişki arayüzde nasıl yönetiliyor? (Hoca sorabilir)
+
+Sergi penceresinin altında koleksiyondaki tüm eserler listeleniyor, sergide olanlar işaretli geliyor. **Kaydet**'e basınca:
+1. Sergi kaydediliyor (`Ekle` ya da `Guncelle`). Yeni sergi ise bu adımda Id alıyor.
+2. `KayittanSonra()` çalışıyor: işaretli eserlerin Id'leri `SergiServisi.EserleriAyarla(sergiId, idler)`'e gönderiliyor.
+3. EF Core, sergiyi eserleriyle birlikte yükleyip listeyi değiştiriyor; ara tablo `SergiEserleri`'ne gereken `INSERT`/`DELETE` komutlarını kendisi üretiyor. Biz SQL yazmıyoruz.
+
+`KayittanSonra` atada **boş bir `virtual` metot**; sadece ihtiyacı olan alt sınıf (Sergi) onu eziyor. `abstract` olsaydı her form onu yazmak zorunda kalırdı. **virtual ile abstract farkının projedeki somut örneği.**
+
+### Görsel nasıl saklanıyor?
+
+Kullanıcı "Görsel seç..." ile bir resim seçiyor, `File.ReadAllBytes` ile dosyanın baytları okunuyor ve `Eser.Gorsel` (`byte[]`) alanına, oradan da veritabanındaki `varbinary(max)` sütununa yazılıyor. Resim dosyası değil, içeriği saklanıyor; uygulama başka bilgisayara taşınsa da görseller kaybolmuyor. 5 MB sınırı `EserServisi.Dogrula`'da.
+
+### Bu günün OOP noktaları
+
+| Kavram | Nerede | Anlatım |
+|---|---|---|
+| **Çok biçimlilik (DevExpress tarafında)** | `SeciliKayit => (tablo.MainView as ColumnView)?.GetFocusedRow()` | `GridView` ve `TileView` farklı sınıflar ama ortak ataları `ColumnView`. Seçili kaydı okuyan kod, hangi görünümde olursak olalım aynı. |
+| **virtual metot (kanca / hook)** | `DuzenlemeFormuBase.KayittanSonra` | Varsayılan hali boş; `SergiDuzenleForm` ezip eser bağlantılarını kaydediyor |
+| **protected üye** | `Dugme(...)` | Alt sınıf (`EserListeForm`) kendi düğmelerini ekleyebiliyor, dışarıdan erişilemiyor |
+| **static readonly** | `EserListeForm.GorselYok` | Yer tutucu resim bir kez çiziliyor, tüm kartlarda paylaşılıyor |
+| **LINQ** | `lstEserler.Items.Cast<...>().Where(...).Select(...)` | İşaretli eserlerin Id'lerini tek satırda topluyor |
+
+### Demo senaryoları
+
+- **Eserler** → kart görünümünde 14 eser; **Liste Görünümü** ↔ **Kart Görünümü** geçişi
+- Bir esere çift tıkla → **Görsel seç...** → bilgisayarından bir resim seç → Kaydet → kartta görünür
+- **Yeni** → yıl: 1800, sanatçı: Nuri İyem (doğum 1915) → *"Eser yılı (1800), sanatçının doğum yılından (1915) önce olamaz."*
+- **Sergiler** → "Lumina" → iki eser işaretli; birkaç eser daha işaretle → Kaydet → tekrar aç, işaretler korunmuş
+- Yeni sergi → bitiş tarihini başlangıçtan önceye al → *"Bitiş tarihi başlangıç tarihinden önce olamaz."*
+- "Kalıcı sergi" kutusunu işaretle → bitiş tarihi kutusu kapanır; listede "Kalıcı sergi" yazar
+- "Lumina"yı silmeye çalış → *"Bu sergiye bağlı etkinlikler var..."*
