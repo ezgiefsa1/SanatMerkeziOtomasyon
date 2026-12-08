@@ -20,7 +20,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
 | `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
 | `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları, bilet satışı, giriş | ✅ Tamamlandı |
-| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü) ve Sergi ekranları) | 🔄 Devam ediyor |
+| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü), Sergi, Etkinlik ve Ziyaretçi ekranları) | 🔄 Devam ediyor |
 
 ## Sınıf Hiyerarşisi
 

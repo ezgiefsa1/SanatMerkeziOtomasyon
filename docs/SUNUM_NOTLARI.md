@@ -599,3 +599,61 @@ Kullanıcı "Görsel seç..." ile bir resim seçiyor, `File.ReadAllBytes` ile do
 - Yeni sergi → bitiş tarihini başlangıçtan önceye al → *"Bitiş tarihi başlangıç tarihinden önce olamaz."*
 - "Kalıcı sergi" kutusunu işaretle → bitiş tarihi kutusu kapanır; listede "Kalıcı sergi" yazar
 - "Lumina"yı silmeye çalış → *"Bu sergiye bağlı etkinlikler var..."*
+
+---
+
+## GÜN 8 (ek): Türkçeleştirme ve simgeler
+
+- **`TurkceYerellestirme`**: DevExpress'in kendi yazıları (arama kutusu, Evet/Hayır, görsel menüsü, tarih seçici) Türkçe. DevExpress'in `GridLocalizer` ve `Localizer` sınıflarından **türetip** `GetLocalizedString` metodunu **ezdik**; değiştirmediğimiz metinler için `base.GetLocalizedString(id)` ile atanın metnine dönüyoruz. Hazır bir kütüphane üzerinde kalıtım + override örneği.
+- **Ribbon simgeleri**: DevExpress'in SVG simge kütüphanesinden (`ImageResourceCache.Default.GetSvgImage(...)`). SVG simgeler her ekran ölçeğinde keskin.
+- **Karşılaşılan sorun (rapor için):** "dosya kopyalanamadı" derleme hataları, uygulama açıkken yeniden derlemeye çalışmaktan kaynaklanıyordu. Çözüm: derlemeden önce çalışan uygulamayı kapatmak.
+
+---
+
+## GÜN 9: Etkinlikler ve Ziyaretçiler
+
+### Ne yaptık?
+
+1. **Etkinlikler ekranı:** tarihe göre sıralı liste, "Satılan / Kontenjan" ve "Kalan Yer" sütunları, kontenjanı dolu etkinlikler **kırmızı**, "Sadece Yaklaşanlar / Tümü" filtresi
+2. **Etkinlik penceresi:** tür, merkez, isteğe bağlı sergi (X düğmesiyle kaldırılabiliyor), tarih + saat, süre, kontenjan, ücret
+3. **Ziyaretçiler ekranı:** öğrenci/müzekart/bülten bilgileri, aldığı bilet sayısı ve çok biçimli **"Özet"** sütunu
+4. **Entities'e hesaplanan özellikler:** `Etkinlik.TurMetni`, `SatilanBilet`, `KalanYer`, `DolulukMetni`; `Ziyaretci.BiletSayisi` (veritabanında sütunları yok, yeni migration gerekmedi)
+
+### Çok biçimliliği arayüzde göstermek: "Özet" sütunu
+
+Ziyaretçiler listesindeki son sütun veritabanında yok. Her satır çizilirken şu kod çalışıyor:
+
+```csharp
+if (e.Row is Kisi kisi)
+    e.Value = kisi.BilgiOzeti();
+```
+
+Değişkenin türü `Kisi` (soyut sınıf), ama nesne `Ziyaretci`. Bu yüzden `Ziyaretci`'nin ezdiği (override) hali çalışıyor ve "Elif Kaya - Öğrenci" yazıyor. Sanatçı için aynı metot "Gustave Courbet (1819-1877) - Fransız" döndürürdü.
+
+**Sunumda:** "1. günde yazdığım soyut `BilgiOzeti` metodunun çalıştığını burada görebilirsiniz" diyerek bu sütunu göster.
+
+### Koşullu biçimlendirme (DevExpress)
+
+```csharp
+gorunum.FormatRules.Add(new GridFormatRule
+{
+    Column = kalan, ApplyToRow = true,
+    Rule = new FormatConditionRuleExpression { Expression = "[KalanYer] <= 0", PredefinedName = "Red Text" }
+});
+```
+Kalan yeri 0 olan etkinliğin satırı kırmızı. Örnek veride **"Aileyle Keşif: Renklerin Sesi" (27 Aralık)** 8/8 dolu, bu yüzden kırmızı görünüyor.
+
+### Neden satılan bilet sayısı bir hesaplanan özellik?
+
+`SatilanBilet => Biletler?.Count ?? 0`. Veritabanında ayrı bir "satılan" sütunu tutsaydık, her satış ve iptalde onu da güncellemek gerekirdi; unutulursa veri tutarsızlaşırdı. Bunun yerine her zaman gerçek biletlerden sayılıyor. (Listeleme sırasında `EtkinlikServisi` biletleri de getiriyor: `Include(e => e.Biletler)`.)
+
+### Demo senaryoları
+
+- **Etkinlikler** → 18 yaklaşan etkinlik; "Renklerin Sesi" satırı kırmızı, "8 / 8"
+- **Tümü** → 24 etkinliğin hepsi (5–6 Aralık'takiler de)
+- **Yeni** etkinlik → tarihi dün yap → *"Yeni etkinliğin tarihi geçmişte olamaz."*
+- Yeni etkinlik → merkez: Sanat Merkezi Urla, sergi: Lumina (Mistral'de) → *"Seçilen sergi, etkinliğin merkezinde değil."*
+- "Renklerin Sesi"ni aç → kontenjanı 5 yap → *"Bu etkinliğe 8 bilet satılmış; kontenjan 8'den az olamaz."*
+- **Ziyaretçiler** → "Özet" sütunu; **Yeni** → telefon ve e-posta boş → *"Telefon veya e-posta bilgilerinden en az biri girilmelidir."*
+- Ziyaretçi → e-posta "abc" → *"E-posta adresi geçerli değil"* (Regex)
+- Bileti olan bir ziyaretçiyi sil → *"Bu ziyaretçiye satılmış biletler var..."*
