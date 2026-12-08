@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.RegularExpressions;
 using SanatMerkezi.Entities;
 using SanatMerkezi.Entities.Kisiler;
@@ -65,6 +66,10 @@ namespace SanatMerkezi.Business.Servisler
     public class ZiyaretciServisi : BaseServis<Ziyaretci>
     {
         protected override string KayitTuruAdi => "Ziyaretçi";
+
+        /// <summary>Listede her ziyaretçinin kaç bilet aldığı görünsün diye biletleri de getir.</summary>
+        protected override Expression<Func<Ziyaretci, object>>[] ListeIliskileri =>
+            new Expression<Func<Ziyaretci, object>>[] { z => z.Biletler };
 
         protected override string SilmeEngeliMesaji =>
             "Bu ziyaretçiye satılmış biletler var. Bilet geçmişi korunmak için ziyaretçi silinemez.";

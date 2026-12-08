@@ -18,6 +18,9 @@ namespace SanatMerkezi.Entities.Kisiler
 
         public List<Bilet> Biletler { get; set; } = new List<Bilet>();
 
+        /// <summary>Kaç bilet almış (Biletler listesi yüklendiğinde doğru sonuç verir).</summary>
+        public int BiletSayisi => Biletler?.Count ?? 0;
+
         public override string BilgiOzeti()
         {
             var ozellikler = new List<string>();            // Generic koleksiyon örneği

@@ -117,8 +117,9 @@ namespace SanatMerkezi.Business.Servisler
     {
         protected override string KayitTuruAdi => "Etkinlik";
 
+        /// <summary>Listede merkez ve sergi adları ile satılan bilet sayısı da görünsün diye.</summary>
         protected override Expression<Func<Etkinlik, object>>[] ListeIliskileri =>
-            new Expression<Func<Etkinlik, object>>[] { e => e.Merkez, e => e.Sergi };
+            new Expression<Func<Etkinlik, object>>[] { e => e.Merkez, e => e.Sergi, e => e.Biletler };
 
         protected override string SilmeEngeliMesaji =>
             "Bu etkinlik için satılmış biletler var. Bilet kayıtları korunmak için etkinlik silinemez.";

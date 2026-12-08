@@ -58,6 +58,28 @@ namespace SanatMerkezi.Entities
 
         public List<Bilet> Biletler { get; set; } = new List<Bilet>();
 
+        // ---------- Hesaplanan özellikler (veritabanında sütunu yok) ----------
+        // NOT: SatilanBilet, Biletler listesi yüklendiğinde doğru sonuç verir
+        // (EtkinlikServisi listelerken biletleri de getirir: Include).
+
+        /// <summary>Ekranda gösterilecek Türkçe tür adı.</summary>
+        public string TurMetni => Tur switch
+        {
+            EtkinlikTuru.RehberliTur => "Rehberli tur",
+            EtkinlikTuru.Atolye => "Atölye",
+            EtkinlikTuru.Soylesi => "Söyleşi",
+            EtkinlikTuru.Konser => "Konser",
+            EtkinlikTuru.Gosterim => "Gösterim",
+            _ => Tur.ToString()
+        };
+
+        public int SatilanBilet => Biletler?.Count ?? 0;
+
+        public int KalanYer => Kontenjan - SatilanBilet;
+
+        /// <summary>Ör. "8 / 8" (satılan / kontenjan)</summary>
+        public string DolulukMetni => $"{SatilanBilet} / {Kontenjan}";
+
         public override string ToString() => $"{Tarih:dd.MM.yyyy HH:mm} - {Ad}";
     }
 }

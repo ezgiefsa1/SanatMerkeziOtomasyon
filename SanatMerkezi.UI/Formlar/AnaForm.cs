@@ -51,8 +51,8 @@ namespace SanatMerkezi.UI.Formlar
             grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "business objects/bo_employee", () => FormAc<SanatciListeForm>()));
             grpKayitlar.ItemLinks.Add(Dugme("Eserler", "dashboards/images", () => FormAc<EserListeForm>()));
             grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "icon builder/business_presentation", () => FormAc<SergiListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "scheduling/calendar", () => Yakinda("Etkinlikler", 9)));
-            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "business objects/bo_contact", () => Yakinda("Ziyaretçiler", 9)));
+            grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "scheduling/calendar", () => FormAc<EtkinlikListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "business objects/bo_contact", () => FormAc<ZiyaretciListeForm>()));
 
             var grpGise = new RibbonPageGroup("Gişe");
             grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => Yakinda("Bilet Satışı", 10)));
