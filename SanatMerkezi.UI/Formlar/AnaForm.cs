@@ -1,3 +1,4 @@
+using DevExpress.Images;
 using DevExpress.Utils;
 using DevExpress.XtraBars;
 using DevExpress.XtraBars.Ribbon;
@@ -43,24 +44,24 @@ namespace SanatMerkezi.UI.Formlar
             var sayfa = new RibbonPage("Ana Sayfa");
 
             var grpGenel = new RibbonPageGroup("Genel");
-            grpGenel.ItemLinks.Add(Dugme("Ana Panel", "Home", () => FormAc<AnaPanelForm>()));
+            grpGenel.ItemLinks.Add(Dugme("Ana Panel", "business objects/bo_dashboard", () => FormAc<AnaPanelForm>()));
 
             var grpKayitlar = new RibbonPageGroup("Kayıtlar");
-            grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "BOAddress", () => FormAc<MerkezListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "BOEmployee", () => FormAc<SanatciListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Eserler", "Picture", () => FormAc<EserListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "BOProduct", () => FormAc<SergiListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "Calendar", () => Yakinda("Etkinlikler", 9)));
-            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "BOContact", () => Yakinda("Ziyaretçiler", 9)));
+            grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "business objects/bo_department", () => FormAc<MerkezListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "business objects/bo_employee", () => FormAc<SanatciListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Eserler", "dashboards/images", () => FormAc<EserListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "icon builder/business_presentation", () => FormAc<SergiListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "scheduling/calendar", () => Yakinda("Etkinlikler", 9)));
+            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "business objects/bo_contact", () => Yakinda("Ziyaretçiler", 9)));
 
             var grpGise = new RibbonPageGroup("Gişe");
-            grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "Currency", () => Yakinda("Bilet Satışı", 10)));
+            grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => Yakinda("Bilet Satışı", 10)));
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
-            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "Find", () => Yakinda("AI Asistan", 12)));
+            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => Yakinda("AI Asistan", 12)));
 
             var grpOturum = new RibbonPageGroup("Oturum");
-            grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "Close", OturumuKapat));
+            grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "outlook inspired/close", OturumuKapat));
 
             sayfa.Groups.AddRange(new[] { grpGenel, grpKayitlar, grpGise, grpYapayZeka, grpOturum });
             ribbon.Pages.Add(sayfa);
@@ -85,13 +86,17 @@ namespace SanatMerkezi.UI.Formlar
         /// "Action" (parametresiz metot) alması sayesinde her düğmenin ne yapacağını
         /// tek satırda, lambda ifadesiyle verebiliyoruz:  () => FormAc&lt;AnaPanelForm&gt;()
         /// </summary>
-        private BarButtonItem Dugme(string baslik, string resim, Action tiklaninca)
+        /// <param name="svgSimge">DevExpress simge kütüphanesindeki SVG yolu (svgimages/ ve .svg olmadan),
+        /// ör. "business objects/bo_employee". SVG simgeler her ekran ölçeğinde keskin görünür.</param>
+        private BarButtonItem Dugme(string baslik, string svgSimge, Action tiklaninca)
         {
             var dugme = new BarButtonItem(ribbon.Manager, baslik)
             {
                 RibbonStyle = RibbonItemStyles.Large
             };
-            dugme.ImageOptions.ImageUri.Uri = resim;     // DevExpress'in hazır simge kütüphanesinden
+            // Kütüphane, yollardaki boşlukları "%20" olarak saklıyor ("business objects" -> "business%20objects")
+            string yol = $"svgimages/{svgSimge}.svg".Replace(" ", "%20");
+            dugme.ImageOptions.SvgImage = ImageResourceCache.Default.GetSvgImage(yol);
             dugme.ItemClick += (gonderen, e) => tiklaninca();
             return dugme;
         }
