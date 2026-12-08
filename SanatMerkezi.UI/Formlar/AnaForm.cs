@@ -4,6 +4,7 @@ using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraTabbedMdi;
 using SanatMerkezi.Business.Servisler;
 using SanatMerkezi.Entities.Enumlar;
+using SanatMerkezi.UI.Formlar.Kayitlar;
 using SanatMerkezi.UI.Yardimcilar;
 
 namespace SanatMerkezi.UI.Formlar
@@ -45,18 +46,18 @@ namespace SanatMerkezi.UI.Formlar
             grpGenel.ItemLinks.Add(Dugme("Ana Panel", "Home", () => FormAc<AnaPanelForm>()));
 
             var grpKayitlar = new RibbonPageGroup("Kayıtlar");
-            grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "Home", () => Yakinda("Merkezler", 7)));
-            grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "Customer", () => Yakinda("Sanatçılar", 7)));
+            grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "BOAddress", () => FormAc<MerkezListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "BOEmployee", () => FormAc<SanatciListeForm>()));
             grpKayitlar.ItemLinks.Add(Dugme("Eserler", "Picture", () => Yakinda("Eserler", 8)));
-            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "Gallery", () => Yakinda("Sergiler", 8)));
+            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "BOProduct", () => Yakinda("Sergiler", 8)));
             grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "Calendar", () => Yakinda("Etkinlikler", 9)));
-            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "Team", () => Yakinda("Ziyaretçiler", 9)));
+            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "BOContact", () => Yakinda("Ziyaretçiler", 9)));
 
             var grpGise = new RibbonPageGroup("Gişe");
             grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "Currency", () => Yakinda("Bilet Satışı", 10)));
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
-            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "Lightbulb", () => Yakinda("AI Asistan", 12)));
+            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "Find", () => Yakinda("AI Asistan", 12)));
 
             var grpOturum = new RibbonPageGroup("Oturum");
             grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "Close", OturumuKapat));
