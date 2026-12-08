@@ -48,8 +48,8 @@ namespace SanatMerkezi.UI.Formlar
             var grpKayitlar = new RibbonPageGroup("Kayıtlar");
             grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "BOAddress", () => FormAc<MerkezListeForm>()));
             grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "BOEmployee", () => FormAc<SanatciListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Eserler", "Picture", () => Yakinda("Eserler", 8)));
-            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "BOProduct", () => Yakinda("Sergiler", 8)));
+            grpKayitlar.ItemLinks.Add(Dugme("Eserler", "Picture", () => FormAc<EserListeForm>()));
+            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "BOProduct", () => FormAc<SergiListeForm>()));
             grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "Calendar", () => Yakinda("Etkinlikler", 9)));
             grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "BOContact", () => Yakinda("Ziyaretçiler", 9)));
 

@@ -1,0 +1,244 @@
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid.Views.Tile;
+using SanatMerkezi.Business.Servisler;
+using SanatMerkezi.Entities;
+using SanatMerkezi.Entities.Enumlar;
+using SanatMerkezi.UI.Temel;
+using SanatMerkezi.UI.Yardimcilar;
+
+namespace SanatMerkezi.UI.Formlar.Kayitlar
+{
+    /// <summary>
+    /// ESERLER (KOLEKSİYON) EKRANI
+    ///
+    /// Ekran tasarımındaki gibi iki görünüm:
+    ///   - Kart görünümü (TileView): her eser görseli, adı, sanatçısı ve durumuyla bir kart
+    ///   - Liste görünümü (GridView): klasik tablo, filtre ve arama
+    /// İkisi de aynı GridControl'ün iki farklı "görünümü"; veri aynı, sadece gösterim değişiyor.
+    /// </summary>
+    public class EserListeForm : ListeFormuBase<Eser>
+    {
+        private readonly EserServisi _servis = new EserServisi();
+        private readonly TileView kartlar = new TileView();
+
+        /// <summary>Görseli olmayan eserler için gri yer tutucu resim (bir kez çizilir, tüm kartlarda kullanılır).</summary>
+        private static readonly Image GorselYok = YerTutucuCiz();
+
+        public EserListeForm()
+        {
+            Text = "Eserler";
+            Dugme("Kart Görünümü", "Picture", () => tablo.MainView = kartlar);
+            Dugme("Liste Görünümü", "Index", () => tablo.MainView = gorunum);
+        }
+
+        protected override BaseServis<Eser> Servis => _servis;
+
+        protected override void SutunlariOlustur()
+        {
+            // ---- Liste görünümü ----
+            gorunum.Columns.AddVisible(nameof(Eser.EnvanterNo), "Envanter No");
+            gorunum.Columns.AddVisible(nameof(Eser.Ad), "Eser Adı");
+            gorunum.Columns.AddVisible("Sanatci.AdSoyad", "Sanatçı");      // ilişkili tablodan alan
+            gorunum.Columns.AddVisible(nameof(Eser.Yil), "Yıl");
+            gorunum.Columns.AddVisible(nameof(Eser.Teknik), "Teknik");
+            gorunum.Columns.AddVisible(nameof(Eser.DurumMetni), "Durum");
+
+            // ---- Kart görünümü ----
+            KartlariHazirla();
+            tablo.MainView = kartlar;     // açılışta kartlar
+        }
+
+        private void KartlariHazirla()
+        {
+            tablo.ViewCollection.Add(kartlar);
+            kartlar.GridControl = tablo;
+            kartlar.OptionsBehavior.AutoPopulateColumns = false;
+            kartlar.OptionsTiles.ItemSize = new Size(230, 250);
+            kartlar.OptionsTiles.Orientation = Orientation.Vertical;     // kartlar satır satır dizilsin
+            kartlar.OptionsFind.AlwaysVisible = true;
+
+            var sutunGorsel = kartlar.Columns.AddVisible(nameof(Eser.Gorsel));
+            var sutunAd = kartlar.Columns.AddVisible(nameof(Eser.Ad));
+            var sutunSanatci = kartlar.Columns.AddVisible("Sanatci.AdSoyad");
+            var sutunYil = kartlar.Columns.AddVisible(nameof(Eser.Yil));
+            var sutunDurum = kartlar.Columns.AddVisible(nameof(Eser.DurumMetni));
+
+            // Kartın şablonu: hangi alan kartın neresinde görünecek
+            var gorsel = new TileViewItemElement { Column = sutunGorsel };
+            gorsel.ImageOptions.ImageAlignment = TileItemContentAlignment.TopCenter;
+            gorsel.ImageOptions.ImageScaleMode = TileItemImageScaleMode.ZoomInside;
+            gorsel.ImageOptions.ImageSize = new Size(206, 150);
+
+            var ad = new TileViewItemElement
+            {
+                Column = sutunAd,
+                TextAlignment = TileItemContentAlignment.Manual,
+                TextLocation = new Point(0, 158)
+            };
+            ad.Appearance.Normal.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+
+            var sanatci = new TileViewItemElement
+            {
+                Column = sutunSanatci,
+                TextAlignment = TileItemContentAlignment.Manual,
+                TextLocation = new Point(0, 182)
+            };
+
+            var yil = new TileViewItemElement
+            {
+                Column = sutunYil,
+                TextAlignment = TileItemContentAlignment.Manual,
+                TextLocation = new Point(0, 202)
+            };
+
+            var durum = new TileViewItemElement
+            {
+                Column = sutunDurum,
+                TextAlignment = TileItemContentAlignment.Manual,
+                TextLocation = new Point(120, 202)
+            };
+            durum.Appearance.Normal.ForeColor = Color.Teal;
+
+            foreach (var oge in new[] { gorsel, ad, sanatci, yil, durum })
+                kartlar.TileTemplate.Add(oge);
+
+            // Görseli olmayan karta yer tutucu koy
+            kartlar.ItemCustomize += (gonderen, e) =>
+            {
+                if (kartlar.GetRow(e.RowHandle) is Eser eser && eser.Gorsel == null)
+                    e.Item.Elements[0].ImageOptions.Image = GorselYok;
+            };
+
+            kartlar.ItemDoubleClick += (gonderen, e) => Duzenle();
+        }
+
+        protected override Eser YeniKayit() => new Eser();
+
+        protected override XtraForm DuzenlemeFormu(Eser kayit) => new EserDuzenleForm(kayit, _servis);
+
+        private static Image YerTutucuCiz()
+        {
+            var resim = new Bitmap(206, 150);
+            using Graphics g = Graphics.FromImage(resim);
+            g.Clear(Color.FromArgb(226, 223, 216));
+            using var yazi = new Font("Segoe UI", 10F);
+            TextRenderer.DrawText(g, "Görsel yok", yazi, new Rectangle(0, 0, 206, 150), Color.DimGray,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            return resim;
+        }
+    }
+
+    /// <summary>
+    /// ESER EKLEME / DÜZENLEME PENCERESİ
+    ///
+    /// LookUpEdit: Sanatçı seçimi. Ekranda sanatçının adı görünür, nesneye Id'si yazılır
+    ///             (DisplayMember = "AdSoyad", ValueMember = "Id"). Yabancı anahtarın arayüzdeki karşılığı.
+    /// ImageComboBoxEdit: Durum seçimi (enum değerleri).
+    /// PictureEdit: Görsel. Resim, byte[] olarak saklanıyor (PictureStoreMode.ByteArray).
+    /// </summary>
+    public class EserDuzenleForm : DuzenlemeFormuBase<Eser>
+    {
+        private readonly TextEdit txtAd = new TextEdit();
+        private readonly LookUpEdit lkpSanatci = new LookUpEdit();
+        private readonly SpinEdit spnYil = YilKutusu();
+        private readonly TextEdit txtTeknik = new TextEdit();
+        private readonly TextEdit txtBoyut = new TextEdit();
+        private readonly TextEdit txtEnvanterNo = new TextEdit();
+        private readonly ImageComboBoxEdit cmbDurum = new ImageComboBoxEdit();
+        private readonly PictureEdit picGorsel = new PictureEdit();
+        private readonly SimpleButton btnGorselSec = new SimpleButton();
+        private readonly SimpleButton btnGorselKaldir = new SimpleButton();
+        private readonly MemoEdit txtAciklama = new MemoEdit();
+
+        public EserDuzenleForm(Eser kayit, EserServisi servis)
+            : base(kayit, servis, "Eser", new Size(600, 720))
+        {
+        }
+
+        protected override void AlanlariOlustur()
+        {
+            // Sanatçı listesi
+            lkpSanatci.Properties.DataSource = new SanatciServisi().Listele().OrderBy(s => s.Soyad).ToList();
+            lkpSanatci.Properties.DisplayMember = "AdSoyad";
+            lkpSanatci.Properties.ValueMember = "Id";
+            lkpSanatci.Properties.Columns.Add(new LookUpColumnInfo("AdSoyad", "Sanatçı"));
+            lkpSanatci.Properties.Columns.Add(new LookUpColumnInfo("Uyruk", "Uyruk"));
+            lkpSanatci.Properties.NullText = "Sanatçı seçin";
+
+            // Durum seçenekleri (enum)
+            cmbDurum.Properties.Items.Add(new ImageComboBoxItem("Depoda", EserDurumu.Depoda));
+            cmbDurum.Properties.Items.Add(new ImageComboBoxItem("Sergide", EserDurumu.Sergide));
+            cmbDurum.Properties.Items.Add(new ImageComboBoxItem("Restorasyonda", EserDurumu.Restorasyonda));
+            cmbDurum.Properties.Items.Add(new ImageComboBoxItem("Ödünç verildi", EserDurumu.OduncVerildi));
+
+            // Görsel
+            picGorsel.Properties.SizeMode = PictureSizeMode.Zoom;
+            picGorsel.Properties.PictureStoreMode = PictureStoreMode.ByteArray;
+            btnGorselSec.Text = "Görsel seç...";
+            btnGorselSec.Click += (gonderen, e) => GorselSec();
+            btnGorselKaldir.Text = "Görseli kaldır";
+            btnGorselKaldir.Click += (gonderen, e) => picGorsel.EditValue = null;
+
+            Alan("Eser adı", txtAd);
+            Alan("Sanatçı", lkpSanatci);
+            Alan("Yıl", spnYil);
+            Alan("Teknik", txtTeknik);
+            Alan("Boyut", txtBoyut);
+            Alan("Envanter no", txtEnvanterNo);
+            Alan("Durum", cmbDurum);
+            Alan("Görsel", picGorsel, 170);
+            Alan(" ", btnGorselSec);
+            Alan(" ", btnGorselKaldir);
+            Alan("Açıklama", txtAciklama, 110);
+            txtAciklama.Properties.NullValuePrompt = "Sergi metni (11. günde yapay zeka ile üretilebilecek)";
+        }
+
+        private void GorselSec()
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Filter = "Resim dosyaları (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp",
+                Title = "Eser görseli seçin"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            try
+            {
+                picGorsel.EditValue = File.ReadAllBytes(dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                Mesaj.HataGoster(ex);
+            }
+        }
+
+        protected override void FormaYaz(Eser kayit)
+        {
+            txtAd.Text = kayit.Ad;
+            lkpSanatci.EditValue = kayit.SanatciId == 0 ? null : kayit.SanatciId;
+            spnYil.EditValue = kayit.Yil;
+            txtTeknik.Text = kayit.Teknik;
+            txtBoyut.Text = kayit.Boyut;
+            txtEnvanterNo.Text = kayit.EnvanterNo;
+            cmbDurum.EditValue = kayit.Durum;
+            picGorsel.EditValue = kayit.Gorsel;
+            txtAciklama.Text = kayit.Aciklama;
+        }
+
+        protected override void FormdanOku(Eser kayit)
+        {
+            kayit.Ad = txtAd.Text.Trim();
+            kayit.SanatciId = lkpSanatci.EditValue is int sanatciId ? sanatciId : 0;   // seçilmediyse 0 -> servis "Sanatçı seçilmelidir" der
+            kayit.Yil = BosOlabilenSayi(spnYil);
+            kayit.Teknik = txtTeknik.Text.Trim();
+            kayit.Boyut = txtBoyut.Text.Trim();
+            kayit.EnvanterNo = txtEnvanterNo.Text.Trim();
+            kayit.Durum = cmbDurum.EditValue is EserDurumu durum ? durum : EserDurumu.Depoda;
+            kayit.Gorsel = picGorsel.EditValue as byte[];
+            kayit.Aciklama = txtAciklama.Text.Trim();
+        }
+    }
+}

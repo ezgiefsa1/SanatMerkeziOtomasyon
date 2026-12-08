@@ -1,5 +1,6 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using SanatMerkezi.Business.Servisler;
 using SanatMerkezi.Entities.Temel;
@@ -31,6 +32,7 @@ namespace SanatMerkezi.UI.Temel
         protected readonly GridControl tablo = new GridControl();
         protected readonly GridView gorunum = new GridView();
         protected readonly PanelControl dugmePaneli = new PanelControl();
+        private int _dugmeX = 12;     // bir sonraki düğmenin soldan konumu
 
         // ---------------- ALT SINIFLARIN DOLDURACAĞI KISIMLAR ----------------
 
@@ -60,12 +62,11 @@ namespace SanatMerkezi.UI.Temel
             dugmePaneli.Height = 52;
             dugmePaneli.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
 
-            int x = 12;
-            Dugme("Yeni", "Add", Yeni, ref x);
-            Dugme("Düzenle", "Edit", Duzenle, ref x);
-            Dugme("Sil", "Delete", Sil, ref x);
-            Dugme("Yenile", "Refresh", Listele, ref x);
-            Dugme("Excel'e Aktar", "ExportToXLSX", ExceleAktar, ref x);
+            Dugme("Yeni", "Add", Yeni);
+            Dugme("Düzenle", "Edit", Duzenle);
+            Dugme("Sil", "Delete", Sil);
+            Dugme("Yenile", "Refresh", Listele);
+            Dugme("Excel'e Aktar", "ExportToXLSX", ExceleAktar);
 
             // Tablo
             tablo.Dock = DockStyle.Fill;
@@ -85,18 +86,22 @@ namespace SanatMerkezi.UI.Temel
             Controls.Add(dugmePaneli);
         }
 
-        private void Dugme(string baslik, string simge, Action tiklaninca, ref int x)
+        /// <summary>
+        /// Düğme çubuğuna bir düğme ekler. protected: alt sınıflar kendi düğmelerini de ekleyebilir
+        /// (ör. Eserler ekranındaki "Kart Görünümü" / "Liste Görünümü").
+        /// </summary>
+        protected void Dugme(string baslik, string simge, Action tiklaninca)
         {
             var dugme = new SimpleButton
             {
                 Text = baslik,
-                Location = new Point(x, 10),
-                Size = new Size(baslik.Length > 8 ? 130 : 100, 32)
+                Location = new Point(_dugmeX, 10),
+                Size = new Size(baslik.Length > 8 ? 140 : 100, 32)
             };
             dugme.ImageOptions.ImageUri.Uri = simge;
             dugme.Click += (gonderen, e) => tiklaninca();
             dugmePaneli.Controls.Add(dugme);
-            x += dugme.Width + 8;
+            _dugmeX += dugme.Width + 8;
         }
 
         protected override void OnLoad(EventArgs e)
@@ -120,8 +125,11 @@ namespace SanatMerkezi.UI.Temel
             }
         }
 
-        /// <summary>Tabloda seçili satırdaki kayıt (yoksa null).</summary>
-        protected T? SeciliKayit => gorunum.GetFocusedRow() as T;
+        /// <summary>
+        /// Seçili kayıt (yoksa null). Tablo hangi görünümdeyse (satırlar ya da kartlar) ondan okunur:
+        /// GridView ve TileView'in ortak atası ColumnView olduğu için ikisinde de aynı kod çalışır (çok biçimlilik).
+        /// </summary>
+        protected T? SeciliKayit => (tablo.MainView as ColumnView)?.GetFocusedRow() as T;
 
         private void Yeni()
         {
@@ -130,7 +138,7 @@ namespace SanatMerkezi.UI.Temel
                 Listele();
         }
 
-        private void Duzenle()
+        protected void Duzenle()
         {
             T? secili = SeciliKayit;
             if (secili == null)
@@ -188,14 +196,21 @@ namespace SanatMerkezi.UI.Temel
             if (dialog.ShowDialog(this) != DialogResult.OK)
                 return;
 
+            // Kart görünümündeyken (ör. Eserler) aktarma, tablo görünümünden yapılır; sonra eski görünüme dönülür.
+            var oncekiGorunum = tablo.MainView;
             try
             {
+                tablo.MainView = gorunum;
                 tablo.ExportToXlsx(dialog.FileName);     // DevExpress: tabloyu görüldüğü gibi Excel'e aktarır
                 Mesaj.Bilgi($"Liste Excel dosyasına aktarıldı:\n{dialog.FileName}");
             }
             catch (Exception ex)
             {
                 Mesaj.HataGoster(ex);
+            }
+            finally
+            {
+                tablo.MainView = oncekiGorunum;
             }
         }
     }

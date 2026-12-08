@@ -34,6 +34,15 @@ namespace SanatMerkezi.UI.Temel
         protected abstract void FormaYaz(T kayit);
         protected abstract void FormdanOku(T kayit);
 
+        /// <summary>
+        /// Kayıt veritabanına yazıldıktan SONRA yapılacak ek iş (isteğe bağlı, "virtual").
+        /// Örnek: Sergi kaydedilince, işaretlenen eserler çoka-çok ara tablosuna yazılır.
+        /// Yeni kayıtta bu noktada Id artık doludur.
+        /// </summary>
+        protected virtual void KayittanSonra(T kayit)
+        {
+        }
+
         /// <param name="kayitAdi">Başlıkta görünecek ad, ör. "Merkez" -> "Yeni Merkez" / "Merkez Düzenle"</param>
         protected DuzenlemeFormuBase(T kayit, BaseServis<T> servis, string kayitAdi, Size boyut)
         {
@@ -112,6 +121,8 @@ namespace SanatMerkezi.UI.Temel
                     _servis.Ekle(Kayit);
                 else
                     _servis.Guncelle(Kayit);
+
+                KayittanSonra(Kayit);
 
                 DialogResult = DialogResult.OK;
                 Close();
