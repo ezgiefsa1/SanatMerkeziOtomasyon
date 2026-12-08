@@ -480,3 +480,68 @@ C: `FormAc<T>` önce açık sekmelere bakıyor; o türde bir form açıksa yenis
 
 **S: Hatalar arayüzde nasıl gösteriliyor?**
 C: Tüm formlar `Mesaj.HataGoster(ex)` çağırıyor. Bu metot istisnanın türüne bakıyor: doğrulama, kontenjan, giriş gibi kullanıcının düzeltebileceği hatalar sarı uyarı; beklenmeyen hatalar kırmızı hata olarak gösteriliyor. Ayrıca `Application.ThreadException` ile yakalanmamış hatalar da programı çökertmeden gösteriliyor.
+
+---
+
+## GÜN 7: Ortak liste/düzenleme formları, Merkez ve Sanatçı ekranları
+
+### Ne yaptık?
+
+1. `ListeFormuBase<T>`: tüm liste ekranlarının atası (tablo + Yeni/Düzenle/Sil/Yenile/Excel'e Aktar)
+2. `DuzenlemeFormuBase<T>`: tüm ekleme/düzenleme pencerelerinin atası (hizalı alanlar + Kaydet/Vazgeç)
+3. Merkezler ve Sanatçılar ekranları (CRUD: ekle, listele, güncelle, sil)
+4. Ribbon simgeleri düzeltildi
+
+### Föydeki karşılığı
+
+- **"Veritabanı üzerinde ekle / listele / güncelle / sil (CRUD)"** → artık arayüzden yapılabiliyor
+- **"(Opsiyonel) Basit bir raporlama veya dışa aktarma özelliği"** → her listede **Excel'e Aktar**
+- **"Girdi doğrulama ve anlamlı hata mesajları"** → Business'taki kurallar artık ekranda görünüyor
+
+### Projenin en güçlü OOP örneklerinden biri: generic temel formlar
+
+```
+XtraForm (DevExpress)
+ ├── ListeFormuBase<T>  (abstract, where T : BaseEntity)
+ │     ├── MerkezListeForm   : ListeFormuBase<Merkez>
+ │     ├── SanatciListeForm  : ListeFormuBase<Sanatci>
+ │     └── (8-9. günler: Eser, Sergi, Etkinlik, Ziyaretçi)
+ └── DuzenlemeFormuBase<T> (abstract, where T : BaseEntity)
+       ├── MerkezDuzenleForm  : DuzenlemeFormuBase<Merkez>
+       └── SanatciDuzenleForm : DuzenlemeFormuBase<Sanatci>
+```
+
+**Anlatım:** "Her liste ekranında aynı düğmeler, aynı tablo ayarları, aynı silme onayı var. Bunları 6 ekranda tekrar yazmak yerine bir kez soyut generic bir formda yazdım. `MerkezListeForm` sadece dört şey söylüyor: hangi servis, hangi sütunlar, boş kayıt nasıl oluşur, hangi düzenleme formu açılır. Merkez ekranının tamamı 30 satır."
+
+Bu, Business'taki `BaseServis<T>` ile aynı tasarım: **şablon metot deseni.** Adımlar (ör. Yeni → boş kayıt → form → kaydedildiyse listeyi yenile) atada sabit, ayrıntılar alt sınıflarda (`abstract` metotlar).
+
+### Ekranlarda gösterebileceğin hata senaryoları (demo için)
+
+| Ne yap | Ne olur | Hangi katman yakalıyor |
+|---|---|---|
+| Yeni Merkez → adı boş bırak → Kaydet | "Merkez adı boş bırakılamaz." | Business (`MerkezServisi.Dogrula`) |
+| Yeni Merkez → adı "Sanat Merkezi Urla" yap → Kaydet | "... adında bir merkez zaten var." | Business (veritabanına bakarak) |
+| Yeni Sanatçı → adı boş bırak → Kaydet | "Ad boş bırakılamaz." | Entities (`Kisi.Ad` property'si, **kapsülleme**) |
+| Sanatçı → doğum 1900, ölüm 1850 | "Ölüm yılı doğum yılından önce olamaz." | Business (`SanatciServisi.Dogrula`) |
+| Sanat Merkezi Urla'yı sil | "Bu merkeze bağlı sergi veya etkinlikler var..." | Veritabanı (Restrict) → Business (`IliskiliKayitException`) |
+| Gustave Courbet'yi sil | "Bu sanatçının koleksiyonda kayıtlı eserleri var..." | Aynı |
+
+Hata çıktığında pencere **kapanmıyor**; kullanıcı yazdıklarını kaybetmeden düzeltebiliyor.
+
+### Diğer ayrıntılar
+
+- **Düzenle'ye basınca kayıt veritabanından yeniden okunuyor** (`Servis.Getir(id)`), listedeki eski kopya kullanılmıyor. Başka bir ekranda değişmişse güncel hali gelir.
+- **Kaydet tek düğme:** `Id == 0` ise yeni kayıt (`Ekle`), değilse `Guncelle`. EF Core, Id'yi kayıt sırasında veritabanından alıp nesneye yazıyor.
+- **Arama kutusu ve filtre satırı** (GridControl'ün `OptionsFind`, `ShowAutoFilterRow` özellikleri): kod yazmadan her sütunda arama.
+- **`AdSoyad` sütunu:** veritabanında yok (`[NotMapped]`), ama tablo onu da gösterebiliyor.
+
+### Hocanın sorabileceği sorular
+
+**S: Neden her ekran için ayrı form tasarlamadın?**
+C: Liste ekranlarının %90'ı aynı. Ortak kısmı soyut generic bir temel forma koydum; her ekran sadece farkını yazıyor. Yeni bir tablo eklemek istesem bir servis ve iki küçük form sınıfı yazmam yeterli.
+
+**S: `ListeFormuBase<T>` neden `abstract`?**
+C: Tek başına bir anlamı yok: hangi tabloyu listeleyeceğini bilmiyor. `Servis`, `SutunlariOlustur` gibi üyeler `abstract` olduğu için alt sınıfın bunları doldurması zorunlu; unutulursa derleme hatası verir.
+
+**S: Kontrolleri neden kodla oluşturdun, tasarımcı (designer) kullanmadın?**
+C: Visual Studio tasarımcısı generic ve soyut temel formlardan türeyen formları açamıyor. Ortak temel form kullanmanın getirdiği kod tekrarı azalmasını tasarımcıya tercih ettim.
