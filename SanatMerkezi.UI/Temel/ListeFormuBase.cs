@@ -98,7 +98,7 @@ namespace SanatMerkezi.UI.Temel
                 Location = new Point(_dugmeX, 10),
                 Size = new Size(baslik.Length > 8 ? 140 : 100, 32)
             };
-            dugme.ImageOptions.ImageUri.Uri = simge;
+            dugme.ImageOptions.ImageUri.Uri = simge + ";Size16x16";   // küçük (16 piksel) simge
             dugme.Click += (gonderen, e) => tiklaninca();
             dugmePaneli.Controls.Add(dugme);
             _dugmeX += dugme.Width + 8;

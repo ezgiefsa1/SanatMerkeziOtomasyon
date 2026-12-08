@@ -55,7 +55,7 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
             tablo.ViewCollection.Add(kartlar);
             kartlar.GridControl = tablo;
             kartlar.OptionsBehavior.AutoPopulateColumns = false;
-            kartlar.OptionsTiles.ItemSize = new Size(230, 250);
+            kartlar.OptionsTiles.ItemSize = new Size(230, 262);
             kartlar.OptionsTiles.Orientation = Orientation.Vertical;     // kartlar satır satır dizilsin
             kartlar.OptionsFind.AlwaysVisible = true;
 
@@ -75,31 +75,37 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
             {
                 Column = sutunAd,
                 TextAlignment = TileItemContentAlignment.Manual,
-                TextLocation = new Point(0, 158)
+                TextLocation = new Point(0, 158),
+                Width = 206                                   // kart genişliğini aşmasın
             };
             ad.Appearance.Normal.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            TekSatir(ad);
 
             var sanatci = new TileViewItemElement
             {
                 Column = sutunSanatci,
                 TextAlignment = TileItemContentAlignment.Manual,
-                TextLocation = new Point(0, 182)
+                TextLocation = new Point(0, 184),
+                Width = 206
             };
+            TekSatir(sanatci);
 
             var yil = new TileViewItemElement
             {
                 Column = sutunYil,
                 TextAlignment = TileItemContentAlignment.Manual,
-                TextLocation = new Point(0, 202)
+                TextLocation = new Point(0, 206)
             };
 
             var durum = new TileViewItemElement
             {
                 Column = sutunDurum,
                 TextAlignment = TileItemContentAlignment.Manual,
-                TextLocation = new Point(120, 202)
+                TextLocation = new Point(0, 226),             // kendi satırında, "Restorasyonda" sığsın
+                Width = 206
             };
             durum.Appearance.Normal.ForeColor = Color.Teal;
+            TekSatir(durum);
 
             foreach (var oge in new[] { gorsel, ad, sanatci, yil, durum })
                 kartlar.TileTemplate.Add(oge);
@@ -112,6 +118,13 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
             };
 
             kartlar.ItemDoubleClick += (gonderen, e) => Duzenle();
+        }
+
+        /// <summary>Metin tek satırda kalsın, sığmazsa sonu "..." ile kesilsin (alt satıra taşıp üst üste binmesin).</summary>
+        private static void TekSatir(TileViewItemElement oge)
+        {
+            oge.Appearance.Normal.TextOptions.WordWrap = DevExpress.Utils.WordWrap.NoWrap;
+            oge.Appearance.Normal.TextOptions.Trimming = DevExpress.Utils.Trimming.EllipsisCharacter;
         }
 
         protected override Eser YeniKayit() => new Eser();

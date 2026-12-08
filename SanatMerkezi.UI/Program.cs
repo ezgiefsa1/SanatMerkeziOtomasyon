@@ -33,6 +33,9 @@ namespace SanatMerkezi.UI
             // DevExpress teması: WXI (Windows 11 görünümü)
             UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
 
+            // DevExpress'in kendi yazılarını (arama kutusu, Evet/Hayır düğmeleri...) Türkçeleştir
+            TurkceYerellestirme.Etkinlestir();
+
             // Formlarda yakalanmamış bir hata olursa program çökmek yerine anlaşılır bir mesaj gösterir.
             Application.ThreadException += (gonderen, e) => Mesaj.HataGoster(e.Exception);
 
