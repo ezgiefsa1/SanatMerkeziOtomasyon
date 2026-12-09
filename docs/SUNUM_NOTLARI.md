@@ -657,3 +657,46 @@ Kalan yeri 0 olan etkinliğin satırı kırmızı. Örnek veride **"Aileyle Keş
 - **Ziyaretçiler** → "Özet" sütunu; **Yeni** → telefon ve e-posta boş → *"Telefon veya e-posta bilgilerinden en az biri girilmelidir."*
 - Ziyaretçi → e-posta "abc" → *"E-posta adresi geçerli değil"* (Regex)
 - Bileti olan bir ziyaretçiyi sil → *"Bu ziyaretçiye satılmış biletler var..."*
+
+---
+
+## GÜN 10: Gişe (bilet satış) ekranı
+
+### Ne yaptık?
+
+Ekim tasarımındaki gişe ekranının çalışan hali:
+- **Sol:** yaklaşan etkinlikler (doluluk, kalan yer; dolu olanlar kırmızı)
+- **Sağ:** bilet kesme paneli: ziyaretçi arama (`SearchLookUpEdit`), **yeni ziyaretçi kaydı**, bilet türü (Tam / Öğrenci / Müzekart), adet, **anlık toplam tutar**, **Bileti Kes**
+- **Alt:** son 50 satış ve **seçili bileti iptal et**
+
+### Sunumda canlı demo için senaryo (≈2 dakika)
+
+1. **Bilet Satışı**'nı aç. Solda "Rehberli Sergi Turu" (Göztepe) seç.
+2. Ziyaretçi kutusuna "Elif" yaz, **Elif Kaya**'yı seç → bilet türü kendiliğinden **Öğrenci** olur (öğrenci olarak kayıtlı).
+3. Adeti 2 yap → toplam **₺400,00**. Altında: *"2 × Öğrenci bilet: 200,00 ₺ (OgrenciBilet.FiyatHesapla() ile hesaplandı)"*.
+   **Anlat:** "Fiyatı if/else ile hesaplamıyorum. Fabrika seçilen türe göre bir `OgrenciBilet` nesnesi üretiyor, `FiyatHesapla` o sınıfın kuralıyla çalışıyor. Ekranda çalışan sınıfın adını bile görebiliyoruz."
+4. Türü **Tam** yap → toplam ₺800 olur. Sonra türü tekrar **Öğrenci** yap.
+5. **Bileti Kes** → "2 adet öğrenci bilet kesildi". Satılan sayısı arttı, son satışlarda iki satır.
+6. **Can Yıldız**'ı seç (öğrenci değil), türü elle **Öğrenci** yap → Bileti Kes → *"Can Yıldız öğrenci olarak kayıtlı değil; öğrenci bileti satılamaz."* (`DogrulamaException`)
+7. Kırmızı satırdaki **"Aileyle Keşif: Renklerin Sesi"**'ni seç → Bileti Kes → *"... etkinliğinin kontenjanı dolu (8/8). Bilet satılamaz."* (`KontenjanDoluException`, uyarının başlığı "Kontenjan Dolu")
+8. Alttaki listeden az önce satılan bir bileti seç → **Seçili bileti iptal et** → doluluk geri düşer.
+
+### Bu ekranda hangi kavramlar var?
+
+| Ne | Nerede | Anlatım |
+|---|---|---|
+| **Çok biçimlilik** | `ToplamiGuncelle()` | `BiletFabrikasi.Olustur(tur)` + `FiyatHesapla()`. `ornek.GetType().Name` gerçek türü gösteriyor. |
+| **Çok biçimlilik (abstract property)** | Son satışlardaki "Tür" sütunu | `Bilet.TurAdi` soyut; her satırda nesnenin kendi sınıfı "Tam", "Öğrenci", "Müzekart" yazıyor |
+| **virtual metot ezme** | Müzekart seçince açıklama | `MuzeKartBilet.BiletAciklamasi()` ezildiği için "Ücretsiz" yazıyor |
+| **Özel istisnalar** | Bileti Kes | `KontenjanDoluException`, `DogrulamaException` → `Mesaj.HataGoster` türüne göre farklı başlıkla gösteriyor |
+| **Transaction** | `BiletServisi.BiletSat` | Kontenjan sayımı ve kayıt tek işlemde; iki gişe aynı anda son yeri satamaz |
+| **Kod tekrarından kaçınma** | Yeni ziyaretçi düğmesi | 9. günde yazılan `ZiyaretciDuzenleForm` burada da kullanılıyor |
+| **Katman ayrımı** | Tüm form | Form kural bilmiyor; seçimleri toplayıp `BiletServisi`'ni çağırıyor |
+
+### Hocanın sorabileceği sorular
+
+**S: Kontenjan kontrolünü neden formda değil serviste yaptın? Formda "Bileti Kes" düğmesini kapatabilirdin.**
+C: Formda kapatsaydım bile, aynı anda başka bir gişede son yer satılabilirdi; form eski bilgiyle çalışıyor olurdu. Kontrolün veritabanındaki güncel sayıya bakılarak, kayıtla aynı işlem (transaction) içinde yapılması gerekiyor. Bu da Business katmanının işi.
+
+**S: Ziyaretçi seçince bilet türü neden değişiyor?**
+C: Kullanıcıya kolaylık: öğrenci olarak kayıtlı ziyaretçiye öğrenci bileti öneriliyor. Ama bu sadece öneri; asıl kural (öğrenci olmayana öğrenci bileti satılamaz) yine serviste.

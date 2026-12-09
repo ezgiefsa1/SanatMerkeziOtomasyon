@@ -5,6 +5,7 @@ using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraTabbedMdi;
 using SanatMerkezi.Business.Servisler;
 using SanatMerkezi.Entities.Enumlar;
+using SanatMerkezi.UI.Formlar.Gise;
 using SanatMerkezi.UI.Formlar.Kayitlar;
 using SanatMerkezi.UI.Yardimcilar;
 
@@ -55,7 +56,7 @@ namespace SanatMerkezi.UI.Formlar
             grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "business objects/bo_contact", () => FormAc<ZiyaretciListeForm>()));
 
             var grpGise = new RibbonPageGroup("Gişe");
-            grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => Yakinda("Bilet Satışı", 10)));
+            grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => FormAc<GiseForm>()));
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
             grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => Yakinda("AI Asistan", 12)));
