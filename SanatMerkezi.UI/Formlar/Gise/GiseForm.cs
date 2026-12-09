@@ -93,8 +93,14 @@ namespace SanatMerkezi.UI.Formlar.Gise
             gorunumEtkinlik.FocusedRowChanged += (gonderen, e) => PaneliGuncelle();
 
             // ---------- Sağ: bilet kesme paneli ----------
-            panel.Dock = DockStyle.Right;
-            panel.Width = 400;
+            // Sağ taraf: üstte kaydırılabilir alanlar (panel), en altta her zaman görünen "Bileti Kes" düğmesi
+            var sagTaraf = new PanelControl
+            {
+                Dock = DockStyle.Right,
+                Width = 420,
+                BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+            };
+            panel.Dock = DockStyle.Fill;
 
             lblEtkinlik.Appearance.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
             lblEtkinlik.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
@@ -129,13 +135,14 @@ namespace SanatMerkezi.UI.Formlar.Gise
             spnAdet.Value = 1;
             spnAdet.EditValueChanged += (gonderen, e) => ToplamiGuncelle();
 
-            lblToplam.Appearance.Font = new Font("Segoe UI", 26F, FontStyle.Bold);
+            lblToplam.Appearance.Font = new Font("Segoe UI", 22F, FontStyle.Bold);
             lblFiyatAciklama.Appearance.ForeColor = Color.DimGray;
             lblFiyatAciklama.AutoSizeMode = LabelAutoSizeMode.Vertical;
 
             btnBiletKes.Text = "Bileti Kes";
             btnBiletKes.Appearance.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            btnBiletKes.Height = 48;
+            btnBiletKes.Dock = DockStyle.Bottom;
+            btnBiletKes.Height = 52;
             btnBiletKes.Click += (gonderen, e) => BiletKes();
 
             panel.BeginUpdate();
@@ -143,16 +150,18 @@ namespace SanatMerkezi.UI.Formlar.Gise
             PanelOgesi("", lblEtkinlikAyrinti);
             PanelOgesi("Ziyaretçi", slkZiyaretci);
             PanelOgesi("", btnYeniZiyaretci);
-            PanelOgesi("Bilet türü", rdgTur, 36);
+            PanelOgesi("Bilet türü", rdgTur, 66);         // yükseklik, üstteki etiketi de kapsıyor
             PanelOgesi("Adet", spnAdet);
-            PanelOgesi("Toplam", lblToplam, 56);
+            PanelOgesi("Toplam", lblToplam, 64);
             PanelOgesi("", lblFiyatAciklama);
-            PanelOgesi("", btnBiletKes, 52);
             panel.Root.AddItem(new EmptySpaceItem());     // altta boşluk, öğeler yukarıda toplansın
             panel.EndUpdate();
 
+            sagTaraf.Controls.Add(panel);
+            sagTaraf.Controls.Add(btnBiletKes);
+
             // ---------- Alt: son satışlar ----------
-            var altPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 260 };
+            var altPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 200 };
             var lblSatis = new LabelControl { Text = "Son satışlar", Dock = DockStyle.Top, Padding = new Padding(8, 6, 0, 6) };
             lblSatis.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
 
@@ -182,7 +191,7 @@ namespace SanatMerkezi.UI.Formlar.Gise
 
             // Yerleşim sırası önemli: önce dolgu (Fill), sonra sağ, sonra alt.
             Controls.Add(tabloEtkinlik);
-            Controls.Add(panel);
+            Controls.Add(sagTaraf);
             Controls.Add(altPanel);
         }
 
@@ -195,6 +204,7 @@ namespace SanatMerkezi.UI.Formlar.Gise
             gorunum.OptionsBehavior.Editable = false;
             gorunum.OptionsBehavior.AutoPopulateColumns = false;
             gorunum.OptionsView.ShowGroupPanel = false;
+            gorunum.OptionsDetail.EnableMasterViewMode = false;     // "+" ile açılan alt tablolar olmasın
             gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
         }
 
@@ -303,7 +313,7 @@ namespace SanatMerkezi.UI.Formlar.Gise
             ornek.Fiyat = birim;
             int adet = (int)spnAdet.Value;
 
-            lblToplam.Text = (birim * adet).ToString("c2");
+            lblToplam.Text = $"{birim * adet:N2} ₺";
             lblFiyatAciklama.Text = $"{adet} × {ornek.BiletAciklamasi().Replace(" - ", ": ")}\n" +
                                     $"({ornek.GetType().Name}.FiyatHesapla() ile hesaplandı)";
         }
@@ -342,7 +352,7 @@ namespace SanatMerkezi.UI.Formlar.Gise
 
                 decimal toplam = biletler.Sum(b => b.Fiyat);
                 Mesaj.Bilgi($"{biletler.Count} adet {biletler[0].TurAdi.ToLower()} bilet kesildi.\n" +
-                            $"Etkinlik: {etkinlik.Ad}\nToplam: {toplam:c2}", "Satış Tamamlandı");
+                            $"Etkinlik: {etkinlik.Ad}\nToplam: {toplam:N2} ₺", "Satış Tamamlandı");
 
                 spnAdet.Value = 1;
                 Yenile();
@@ -374,7 +384,7 @@ namespace SanatMerkezi.UI.Formlar.Gise
                 return;
             }
 
-            if (!Mesaj.Onay($"{bilet.Ziyaretci?.AdSoyad} adına \"{bilet.Etkinlik?.Ad}\" bileti ({bilet.Fiyat:c2}) iptal edilecek. Emin misiniz?",
+            if (!Mesaj.Onay($"{bilet.Ziyaretci?.AdSoyad} adına \"{bilet.Etkinlik?.Ad}\" bileti ({bilet.Fiyat:N2} ₺) iptal edilecek. Emin misiniz?",
                             "Bilet İptali"))
                 return;
 

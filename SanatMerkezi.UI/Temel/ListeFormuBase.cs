@@ -77,6 +77,7 @@ namespace SanatMerkezi.UI.Temel
             gorunum.OptionsBehavior.Editable = false;               // tabloda doğrudan değişiklik yok, form ile
             gorunum.OptionsBehavior.AutoPopulateColumns = false;    // sütunları biz seçiyoruz
             gorunum.OptionsView.ShowGroupPanel = false;
+            gorunum.OptionsDetail.EnableMasterViewMode = false;     // ilişkili listeler (ör. Biletler) "+" ile açılan alt tablo olmasın
             gorunum.OptionsView.ShowAutoFilterRow = true;           // her sütunun altında filtre satırı
             gorunum.OptionsFind.AlwaysVisible = true;               // üstte arama kutusu
             gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
