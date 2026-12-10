@@ -3,8 +3,10 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid.Views.Tile;
 using SanatMerkezi.Business.Servisler;
+using SanatMerkezi.Business.YapayZeka;
 using SanatMerkezi.Entities;
 using SanatMerkezi.Entities.Enumlar;
+using SanatMerkezi.Entities.Kisiler;
 using SanatMerkezi.UI.Temel;
 using SanatMerkezi.UI.Yardimcilar;
 
@@ -164,6 +166,8 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
         private readonly SimpleButton btnGorselSec = new SimpleButton();
         private readonly SimpleButton btnGorselKaldir = new SimpleButton();
         private readonly MemoEdit txtAciklama = new MemoEdit();
+        private readonly SimpleButton btnYapayZeka = new SimpleButton();
+        private readonly SergiMetniServisi _sergiMetni = new SergiMetniServisi();
 
         public EserDuzenleForm(Eser kayit, EserServisi servis)
             : base(kayit, servis, "Eser", new Size(600, 720))
@@ -201,11 +205,62 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
             Alan("Boyut", txtBoyut);
             Alan("Envanter no", txtEnvanterNo);
             Alan("Durum", cmbDurum);
-            Alan("Görsel", picGorsel, 170);
+            Alan("Görsel", picGorsel, 140);
             Alan(" ", btnGorselSec);
             Alan(" ", btnGorselKaldir);
-            Alan("Açıklama", txtAciklama, 110);
-            txtAciklama.Properties.NullValuePrompt = "Sergi metni (11. günde yapay zeka ile üretilebilecek)";
+            btnYapayZeka.Text = "Yapay zeka ile sergi metni üret";
+            btnYapayZeka.ImageOptions.SvgImage = DevExpress.Images.ImageResourceCache.Default
+                .GetSvgImage("svgimages/icon%20builder/business_idea.svg");
+            btnYapayZeka.ImageOptions.SvgImageSize = new Size(16, 16);
+            btnYapayZeka.Click += async (gonderen, e) => await SergiMetniUret();
+
+            Alan("Açıklama", txtAciklama, 120);
+            Alan(" ", btnYapayZeka);
+            txtAciklama.Properties.NullValuePrompt = "Sergi metni: kendiniz yazabilir ya da yapay zekaya ürettirebilirsiniz";
+        }
+
+        /// <summary>
+        /// YAPAY ZEKA ÖZELLİĞİ
+        /// Formdaki güncel bilgilerle (henüz kaydedilmemiş olsa da) sergi metni üretir.
+        /// "async void" yerine "async Task" + olay içinde await: hata olursa try/catch yakalayabilsin diye.
+        /// İstek sürerken düğme kapalı ve yazısı "Üretiliyor..." olur; pencere donmaz.
+        /// </summary>
+        private async Task SergiMetniUret()
+        {
+            if (!string.IsNullOrWhiteSpace(txtAciklama.Text) &&
+                !Mesaj.Onay("Açıklama alanındaki mevcut metin, yapay zekanın üreteceği metinle değiştirilecek. Devam edilsin mi?"))
+                return;
+
+            // Formdaki değerleri geçici bir nesneye al (asıl kayıt Kaydet'e basılınca değişir)
+            var taslak = new Eser
+            {
+                Ad = txtAd.Text.Trim(),
+                Yil = BosOlabilenSayi(spnYil),
+                Teknik = txtTeknik.Text.Trim(),
+                Boyut = txtBoyut.Text.Trim()
+            };
+            var sanatci = lkpSanatci.GetSelectedDataRow() as Sanatci;
+
+            string eskiYazi = btnYapayZeka.Text;
+            try
+            {
+                btnYapayZeka.Enabled = false;
+                btnYapayZeka.Text = "Üretiliyor...";
+                UseWaitCursor = true;
+
+                string metin = await _sergiMetni.UretAsync(taslak, sanatci);
+                txtAciklama.Text = metin;
+            }
+            catch (Exception ex)
+            {
+                Mesaj.HataGoster(ex);     // YapayZekaException -> anlaşılır uyarı (anahtar yok, kota doldu...)
+            }
+            finally
+            {
+                UseWaitCursor = false;
+                btnYapayZeka.Text = eskiYazi;
+                btnYapayZeka.Enabled = true;
+            }
         }
 
         private void GorselSec()

@@ -50,7 +50,10 @@ namespace SanatMerkezi.UI.Temel
             _servis = servis;
 
             Text = kayit.Id == 0 ? $"Yeni {kayitAdi}" : $"{kayitAdi} Düzenle";
-            ClientSize = boyut;
+            // Pencere ekrandan uzun olmasın: alttaki Kaydet/Vazgeç her zaman görünsün.
+            // Alanlar sığmazsa LayoutControl kendiliğinden kaydırma çubuğu gösterir.
+            int ekranYuksekligi = Screen.PrimaryScreen?.WorkingArea.Height ?? boyut.Height;
+            ClientSize = new Size(boyut.Width, Math.Min(boyut.Height, ekranYuksekligi - 60));
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -67,19 +70,25 @@ namespace SanatMerkezi.UI.Temel
 
             btnVazgec.Text = "Vazgeç";
             btnVazgec.Size = new Size(110, 34);
-            btnVazgec.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnVazgec.Location = new Point(boyut.Width - 250, 10);
+            btnVazgec.Top = 10;
             btnVazgec.DialogResult = DialogResult.Cancel;
 
             btnKaydet.Text = "Kaydet";
             btnKaydet.Size = new Size(110, 34);
-            btnKaydet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnKaydet.Location = new Point(boyut.Width - 128, 10);
+            btnKaydet.Top = 10;
             btnKaydet.ImageOptions.ImageUri.Uri = "Save";
             btnKaydet.Click += (gonderen, e) => Kaydet();
 
             altPanel.Controls.Add(btnVazgec);
             altPanel.Controls.Add(btnKaydet);
+
+            // Düğmeleri panelin o anki genişliğine göre sağa yasla.
+            // (Sabit koordinat + Anchor, ekran ölçeklendirmesinde (%125, %150) düğmeleri pencere dışına itebiliyordu.)
+            altPanel.Resize += (gonderen, e) =>
+            {
+                btnKaydet.Left = altPanel.ClientSize.Width - btnKaydet.Width - 18;
+                btnVazgec.Left = btnKaydet.Left - btnVazgec.Width - 12;
+            };
 
             Controls.Add(yerlesim);
             Controls.Add(altPanel);

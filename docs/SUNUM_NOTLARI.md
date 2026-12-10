@@ -700,3 +700,87 @@ C: Formda kapatsaydım bile, aynı anda başka bir gişede son yer satılabilird
 
 **S: Ziyaretçi seçince bilet türü neden değişiyor?**
 C: Kullanıcıya kolaylık: öğrenci olarak kayıtlı ziyaretçiye öğrenci bileti öneriliyor. Ama bu sadece öneri; asıl kural (öğrenci olmayana öğrenci bileti satılamaz) yine serviste.
+
+
+---
+
+## GÜN 11 — Yapay Zeka: Sergi Metni Üretici (Gemini API)
+
+### Ne yaptık?
+Föyün zorunlu yapay zeka maddesi (+10 puan). Eser düzenleme penceresine **"Yapay zeka ile sergi metni üret"** düğmesi ekledik. Düğmeye basınca eserin bilgileri Google Gemini'ye gönderiliyor ve sergi salonunda eserin yanına asılacak kısa bir tanıtım metni (duvar etiketi) geri geliyor. Metin "Açıklama" kutusuna yazılıyor; kullanıcı beğenmezse düzeltip öyle kaydediyor.
+
+### Yeni dosyalar (hepsi Business katmanında, `YapayZeka` klasörü)
+
+| Dosya | İçinde ne var |
+|---|---|
+| `IYapayZekaServisi.cs` | **Arayüz**: `MetinUretAsync(istem)`, `HazirMi`, `SaglayiciAdi`. Ayrıca `YapayZekaException` (özel istisna, `SanatMerkeziException`'dan türüyor) |
+| `GeminiServisi.cs` | Arayüzün Gemini uygulaması. `HttpClient` ile POST isteği, `x-goog-api-key` başlığı, JSON yanıttan metni çıkarma, HTTP hata kodlarını Türkçe mesaja çevirme |
+| `SergiMetniServisi.cs` | Eser bilgilerinden **istem (prompt)** hazırlıyor ve yapay zeka servisini çağırıyor |
+
+Değişen: `EserFormlari.cs` (düğme + `SergiMetniUret` metodu), `Mesaj.cs` (yapay zeka hatası "Yapay Zeka" başlığıyla gösteriliyor), `appsettings.example.json` (`YapayZeka` bölümü), README.
+
+### API anahtarı nerede? (Güvenlik — föyde açıkça isteniyor)
+- Anahtarı **Google AI Studio**'dan (aistudio.google.com/apikey) kendi Google hesabımla ücretsiz aldım.
+- Anahtar **sadece** bilgisayarımdaki `appsettings.json` dosyasında. Bu dosya `.gitignore`'da, GitHub'a hiç gitmedi.
+- GitHub'daki `appsettings.example.json` şablonunda `"ApiAnahtari": ""` boş duruyor.
+- Kod anahtarı `UygulamaAyarlari.Oku("YapayZeka", "ApiAnahtari")` ile okuyor; bağlantı cümlesinde kullandığımız yöntemin aynısı.
+
+### İstek nasıl gidiyor? (Hoca "nasıl çalışıyor" derse)
+```
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent
+Başlık:  x-goog-api-key: <anahtar>
+Gövde:   { "contents": [ { "parts": [ { "text": "<istem>" } ] } ] }
+
+Yanıt:   { "candidates": [ { "content": { "parts": [ { "text": "<üretilen metin>" } ] } } ] }
+```
+Hazır bir Gemini kütüphanesi (NuGet paketi) kullanmadım; .NET'in kendi `HttpClient`'ı ve `System.Text.Json` ile REST çağrısını kendim yaptım. Böylece isteğin ve yanıtın yapısını tam olarak gösterebiliyorum.
+
+### İstem (prompt) — yapay zekaya ne söylüyoruz?
+`SergiMetniServisi.IstemHazirla()`:
+- **Rol:** "Bir sanat müzesinde küratörsün."
+- **Görev:** Eserin yanına asılacak kısa tanıtım metni yaz.
+- **Kurallar:** Türkçe, 70–110 kelime, tek paragraf, ziyaretçiye hitap eden sade dil; **emin olmadığın ayrıntıyı uydurma**; başlık/madde işareti kullanma.
+- **Veriler:** Eser adı, sanatçı (`Sanatci.BilgiOzeti()` ile, ör. Courbet için doğum-ölüm yılı ve uyruğu), yıl, teknik, boyut. Boş olanlar gönderilmiyor.
+
+**Anlat:** "Yapay zekanın uydurma eğilimi (halüsinasyon) var. Bunu azaltmak için ona sadece elimizdeki bilgileri verip 'emin olmadığın şeyi yazma' dedim. Yine de metin otomatik kaydedilmiyor; kullanıcı okuyup onaylıyor."
+
+### Bu özellikte hangi kavramlar var?
+
+| Kavram | Nerede | Anlatım |
+|---|---|---|
+| **Arayüz (interface)** | `IYapayZekaServisi` | Uygulama "hangi yapay zeka" olduğunu bilmiyor. Yarın OpenAI'a geçersem sadece yeni bir sınıf yazarım, form ve `SergiMetniServisi` değişmez |
+| **Bağımlılık enjeksiyonu** | `SergiMetniServisi(IYapayZekaServisi yapayZeka)` | Servis yapay zekayı kendisi seçmiyor, yapıcıdan alıyor. Varsayılan yapıcı `new GeminiServisi()` veriyor |
+| **Kalıtım / özel istisna** | `YapayZekaException : SanatMerkeziException` | Hata türüne göre anlaşılır mesaj: anahtar yok, geçersiz, kota doldu (429), model bulunamadı (404), internet yok, 60 sn zaman aşımı |
+| **Asenkron programlama** | `async/await`, `MetinUretAsync` | İstek birkaç saniye sürüyor. `await` sayesinde pencere donmuyor; düğme "Üretiliyor..." olup kapanıyor, bitince açılıyor (`finally`) |
+| **Kapsülleme** | `GeminiServisi` | Anahtar, model ve adres `private`; dışarıya sadece `MetinUretAsync` açık |
+| **Katman ayrımı** | Tüm özellik | HTTP ve JSON işleri Business'ta; form sadece düğmeyi ve metin kutusunu yönetiyor |
+
+### Ekranda gösterim (sunum sırasında)
+1. **Eserler**'i aç, **"Karda Geyikler"** (Courbet) ya da başka bir eseri çift tıkla.
+2. Açıklama doluysa **"Yapay zeka ile sergi metni üret"** → "Mevcut metin değiştirilecek, devam?" → **Evet**.
+3. Düğme "Üretiliyor..." olur, birkaç saniye sonra açıklama kutusu yeni metinle dolar.
+4. Metni biraz düzelt → **Kaydet**.
+5. **Hata gösterimi (isteğe bağlı):** `appsettings.json`'da anahtarı geçici olarak bozarsan uygulama "API anahtarı geçersiz" uyarısını "Yapay Zeka" başlığıyla gösterir; çökmez.
+
+### Hocanın sorabileceği sorular
+
+**S: API anahtarın nerede, GitHub'da görünüyor mu?**
+C: Hayır. Sadece bilgisayarımdaki `appsettings.json`'da; o dosya `.gitignore`'da. Depoda sadece boş şablon var. Kod anahtarı çalışırken dosyadan okuyor.
+
+**S: Neden hazır bir kütüphane kullanmadın?**
+C: İstek tek bir POST çağrısı; `HttpClient` yeterli. Ayrıca bu şekilde isteğin JSON yapısını ve hata kodlarını kendim ele alabildim.
+
+**S: `HttpClient` neden `static`?**
+C: Her istekte yeni `HttpClient` oluşturmak bağlantı kaynaklarını tüketebiliyor; Microsoft'un önerisi tek bir nesneyi paylaşmak.
+
+**S: Yapay zeka yanlış bilgi yazarsa?**
+C: İstemde "emin olmadığın ayrıntıyı uydurma" diyorum ve sadece elimizdeki bilgiyi veriyorum. Ayrıca metin otomatik kaydedilmiyor; kullanıcı okuyup düzeltip kaydediyor. Son karar insanda.
+
+**S: İnternet yoksa ne olur?**
+C: `HttpRequestException` yakalanıp `YapayZekaException`'a çevriliyor: "Yapay zeka servisine bağlanılamadı. İnternet bağlantınızı kontrol edin." Uygulamanın geri kalanı normal çalışıyor.
+
+**S: Başka bir yapay zekaya geçmek ne kadar zor?**
+C: `IYapayZekaServisi`'ni uygulayan yeni bir sınıf yazmak yeterli. `SergiMetniServisi` ve form değişmiyor. Sadece model değiştirmek içinse kod bile gerekmiyor: `appsettings.json`'daki `"Model"` değerini değiştirmek yeterli.
+
+**S: Sunucu meşgul olursa (HTTP 503) ne oluyor?**
+C: İlk denemede gerçekten 503 aldık: Google'ın sunucusu o an yoğundu. Bunun üzerine `GeminiServisi`'ne **yeniden deneme** ekledim: 503 veya 500 gelirse 2 sn, sonra 4 sn bekleyip toplam 3 kez deniyor. Yine olmazsa "sunucu çok yoğun, biraz sonra deneyin ya da modeli değiştirin" uyarısı çıkıyor. 400/403 gibi kalıcı hatalarda tekrar denemiyor, çünkü tekrar denemek sonucu değiştirmez.

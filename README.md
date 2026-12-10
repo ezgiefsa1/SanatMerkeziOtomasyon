@@ -10,7 +10,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 - Windows Forms + DevExpress 26.1 (30 günlük deneme sürümü)
 - Entity Framework Core 10 (Code First, Migrations)
 - Microsoft SQL Server (LocalDB)
-- Yapay zeka: Gemini API (planlanan)
+- Yapay zeka: Google Gemini API (REST, `HttpClient`)
 - Sürüm kontrolü: Git & GitHub
 
 ## Proje Yapısı (Katmanlı Mimari)
@@ -68,8 +68,9 @@ BaseEntity (abstract)
    ```
    Veritabanı (`SanatMerkeziDb`) SQL Server LocalDB üzerinde oluşturulur ve örnek verilerle doldurulur.
    > Bu adım isteğe bağlıdır: uygulama ilk açılışta veritabanını kendisi de oluşturur.
-4. DevExpress 26.1 bileşenlerinin kurulu olduğundan emin olun ([30 günlük deneme](https://www.devexpress.com/products/try/)).
-5. `SanatMerkezi.UI` projesini başlangıç projesi yapıp çalıştırın (F5).
+4. **(Yapay zeka özelliği için)** [Google AI Studio](https://aistudio.google.com/apikey)'dan ücretsiz bir Gemini API anahtarı alın ve `appsettings.json` içindeki `"YapayZeka": { "ApiAnahtari": "..." }` alanına yazın. Anahtar girilmezse uygulama çalışır, yalnızca yapay zeka düğmesi uyarı verir.
+5. DevExpress 26.1 bileşenlerinin kurulu olduğundan emin olun ([30 günlük deneme](https://www.devexpress.com/products/try/)).
+6. `SanatMerkezi.UI` projesini başlangıç projesi yapıp çalıştırın (F5).
 
 ### Örnek giriş bilgileri
 
@@ -77,6 +78,19 @@ BaseEntity (abstract)
 |---|---|---|
 | admin | admin123 | Yönetici |
 | gise1 | gise123 | Gişe Görevlisi |
+
+## Yapay Zeka Özelliği
+
+**Sergi metni üretici:** Eser düzenleme penceresindeki *"Yapay zeka ile sergi metni üret"* düğmesi, eserin adı, sanatçısı, yılı, tekniği ve boyutundan bir istem (prompt) hazırlar, Google Gemini API'ye gönderir ve müze duvar etiketi tarzında kısa bir Türkçe tanıtım metni üretir. Metin "Açıklama" alanına yazılır; kullanıcı düzenleyip kaydedebilir.
+
+| Sınıf | Katman | Görevi |
+|---|---|---|
+| `IYapayZekaServisi` | Business | "İstemi gönder, metni al" sözleşmesi (arayüz) |
+| `GeminiServisi` | Business | Arayüzün Gemini uygulaması: `HttpClient` ile REST çağrısı, JSON çözümleme, hata kodlarını Türkçeye çevirme |
+| `SergiMetniServisi` | Business | Eser bilgilerinden istemi hazırlar; yapay zeka servisini yapıcıdan alır (bağımlılık enjeksiyonu) |
+| `YapayZekaException` | Business | Anahtar yok/geçersiz, kota doldu, bağlantı yok gibi durumlar için özel istisna |
+
+API anahtarı ve model adı `appsettings.json` dosyasından okunur; kodda veya depoda yer almaz.
 
 ## Veri Kaynağı
 

@@ -53,6 +53,9 @@ namespace SanatMerkezi.UI.Yardimcilar
                 case KayitBulunamadiException:
                     Uyari(ex.Message, "Kayıt Bulunamadı");
                     break;
+                case SanatMerkezi.Business.YapayZeka.YapayZekaException:
+                    Uyari(ex.Message, "Yapay Zeka");
+                    break;
                 case SanatMerkeziException:
                     Uyari(ex.Message);
                     break;
