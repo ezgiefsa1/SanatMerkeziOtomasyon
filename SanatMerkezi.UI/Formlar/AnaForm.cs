@@ -7,6 +7,7 @@ using SanatMerkezi.Business.Servisler;
 using SanatMerkezi.Entities.Enumlar;
 using SanatMerkezi.UI.Formlar.Gise;
 using SanatMerkezi.UI.Formlar.Kayitlar;
+using SanatMerkezi.UI.Formlar.Asistan;
 using SanatMerkezi.UI.Yardimcilar;
 
 namespace SanatMerkezi.UI.Formlar
@@ -59,7 +60,7 @@ namespace SanatMerkezi.UI.Formlar
             grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => FormAc<GiseForm>()));
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
-            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => Yakinda("AI Asistan", 12)));
+            grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => FormAc<AiAsistanForm>()));
 
             var grpOturum = new RibbonPageGroup("Oturum");
             grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "outlook inspired/close", OturumuKapat));
@@ -118,23 +119,21 @@ namespace SanatMerkezi.UI.Formlar
         /// Her ekran için ayrı "MerkezleriAc", "EserleriAc" metotları yazmak yerine tek metot:
         ///     FormAc&lt;MerkezListeForm&gt;();   FormAc&lt;EserListeForm&gt;(); ...
         /// </summary>
-        public void FormAc<T>() where T : Form, new()
+        public T FormAc<T>() where T : Form, new()
         {
             foreach (Form acikForm in MdiChildren)
             {
-                if (acikForm is T)
+                if (acikForm is T acik)
                 {
-                    acikForm.Activate();
-                    return;
+                    acik.Activate();
+                    return acik;
                 }
             }
 
             var form = new T { MdiParent = this };
             form.Show();
+            return form;
         }
-
-        private static void Yakinda(string ekran, int gun)
-            => Mesaj.Bilgi($"\"{ekran}\" ekranı planın {gun}. gününde eklenecek.", "Yakında");
 
         private void OturumuKapat()
         {

@@ -245,14 +245,8 @@ namespace SanatMerkezi.UI.Formlar.Gise
                 gorunumEtkinlik.BestFitColumns();
 
                 // Yenilemeden önce seçili olan etkinlik yeniden seçili gelsin
-                for (int satir = 0; seciliId.HasValue && satir < gorunumEtkinlik.RowCount; satir++)
-                {
-                    if (gorunumEtkinlik.GetRow(satir) is Etkinlik e && e.Id == seciliId.Value)
-                    {
-                        gorunumEtkinlik.FocusedRowHandle = satir;
-                        break;
-                    }
-                }
+                if (seciliId.HasValue)
+                    EtkinligiSec(seciliId.Value);
 
                 ZiyaretcileriYukle();
 
@@ -265,6 +259,30 @@ namespace SanatMerkezi.UI.Formlar.Gise
             {
                 Mesaj.HataGoster(ex);
             }
+        }
+
+        /// <summary>Tabloda verilen Id'ye sahip etkinliğin satırını seçer.</summary>
+        private void EtkinligiSec(int etkinlikId)
+        {
+            for (int satir = 0; satir < gorunumEtkinlik.RowCount; satir++)
+            {
+                if (gorunumEtkinlik.GetRow(satir) is Etkinlik e && e.Id == etkinlikId)
+                {
+                    gorunumEtkinlik.FocusedRowHandle = satir;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Başka bir ekrandan (AI Asistan) gelindiğinde etkinliği ve ziyaretçiyi hazır seçer.
+        /// Görevliye sadece adedi kontrol edip "Bileti Kes"e basmak kalır.
+        /// </summary>
+        public void Hazirla(int etkinlikId, int ziyaretciId)
+        {
+            Yenile();
+            EtkinligiSec(etkinlikId);
+            slkZiyaretci.EditValue = ziyaretciId;     // tür de ZiyaretciSecildi() ile otomatik seçilir
         }
 
         private void ZiyaretcileriYukle()
