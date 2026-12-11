@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BİRİM TEST PROJESİ (xUnit)
+    Veritabanı gerektirmeyen iş kurallarını otomatik test eder:
+    bilet fiyatları (çok biçimlilik), kapsülleme kuralları, doğrulama kuralları,
+    yapay zeka yanıtının çözümlenmesi (sahte yapay zeka ile).
+    Çalıştırmak için: Test -> Test Gezgini -> Tümünü Çalıştır
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SanatMerkezi.Business\SanatMerkezi.Business.csproj" />
+    <ProjectReference Include="..\SanatMerkezi.Entities\SanatMerkezi.Entities.csproj" />
+  </ItemGroup>
+
+</Project>

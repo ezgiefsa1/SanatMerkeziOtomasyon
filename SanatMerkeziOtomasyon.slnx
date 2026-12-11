@@ -7,5 +7,6 @@
   <Project Path="SanatMerkezi.Business/SanatMerkezi.Business.csproj" Id="676819b6-d484-4f5b-9b2d-9127e29e98fd" />
   <Project Path="SanatMerkezi.DataAccess/SanatMerkezi.DataAccess.csproj" Id="2fc67c5b-26ca-41e8-820c-748c72183e89" />
   <Project Path="SanatMerkezi.Entities/SanatMerkezi.Entities.csproj" Id="2f4effdb-c5cd-4c9d-90ad-49360e66f058" />
+  <Project Path="SanatMerkezi.Tests/SanatMerkezi.Tests.csproj" />
   <Project Path="SanatMerkezi.UI/SanatMerkezi.UI.csproj" />
 </Solution>
