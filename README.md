@@ -11,6 +11,8 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 - Entity Framework Core 10 (Code First, Migrations)
 - Microsoft SQL Server (LocalDB)
 - Yapay zeka: Google Gemini API (REST, `HttpClient`)
+- Grafikler: DevExpress ChartControl
+- Birim testleri: xUnit
 - Sürüm kontrolü: Git & GitHub
 
 ## Proje Yapısı (Katmanlı Mimari)
@@ -20,7 +22,8 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
 | `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
 | `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları, bilet satışı, giriş | ✅ Tamamlandı |
-| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü), Sergi, Etkinlik, Ziyaretçi, Gişe/bilet satış, AI Asistan ve Satış Raporu ekranları) | 🔄 Devam ediyor |
+| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, grafikli Ana Panel, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü), Sergi, Etkinlik, Ziyaretçi, Gişe/bilet satış, AI Asistan ve Satış Raporu ekranları) | ✅ Tamamlandı |
+| `SanatMerkezi.Tests` | xUnit birim testleri (veritabanı gerektirmeyen iş kuralları, sahte yapay zeka ile) | ✅ Tamamlandı |
 
 ## Sınıf Hiyerarşisi
 
@@ -101,10 +104,20 @@ Gizlilik: yapay zekaya ziyaretçinin adı, telefonu ve e-postası gönderilmez.
 
 API anahtarı ve model adı `appsettings.json` dosyasından okunur; kodda veya depoda yer almaz.
 
+## Ana Panel
+
+Uygulama açıldığında gelen gösterge paneli: 6 özet kutusu (merkez, eser, açık sergi, yaklaşan etkinlik, son 30 günde satılan bilet ve ciro), son 14 günün günlük satış grafiği, bilet türlerine göre dağılım (halka grafik), merkezlere göre ciro (yatay çubuk) ve yaklaşan etkinliklerin doluluk çubukları. Verinin tamamı `PanelServisi` tarafından tek seferde hazırlanır.
+
 ## Raporlar ve Dışa Aktarma
 
 - **Satış Raporu:** Seçilen tarih aralığında satılan biletler merkeze göre gruplanır. Her etkinlik için tam/öğrenci/müzekart adedi, doluluk oranı ve ciro; her merkez ve tüm rapor için toplamlar gösterilir.
 - **Excel ve PDF:** Tüm liste ekranlarında ve Satış Raporu'nda *Excel'e Aktar* ve *PDF'e Aktar* düğmeleri vardır. PDF yatay sayfada, başlık, tarih ve sayfa numarasıyla oluşturulur.
+
+## Testler
+
+- **Otomatik birim testleri** (`SanatMerkezi.Tests`, xUnit, 41 test): bilet fiyatlarının çok biçimli hesaplanması, kapsülleme kuralları, e-posta/telefon doğrulama, şifre özeti, rapor tarih kontrolü ve yapay zeka yanıtının çözümlenmesi. Yapay zeka testleri `IYapayZekaServisi`'ni uygulayan **sahte** bir sınıfla çalışır; gerçek API çağrılmaz.
+  Çalıştırmak için: Visual Studio → **Test → Test Gezgini → Tümünü Çalıştır**.
+- **Elle test senaryoları:** [docs/TEST_SENARYOLARI.md](docs/TEST_SENARYOLARI.md)
 
 ## Veri Kaynağı
 

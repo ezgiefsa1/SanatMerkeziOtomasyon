@@ -852,3 +852,57 @@ C: `IYapayZekaServisi` tek; sergi metni düz metin istiyor, etkinlik önerisi `j
 
 **S: Rapordaki toplamları sen mi hesaplıyorsun?**
 C: Etkinlik başına adet ve ciroyu `RaporServisi` LINQ ile hesaplıyor. Merkez ve genel toplamları DevExpress tablosunun özet (summary) özelliği hesaplıyor; Excel ve PDF'e de geçiyor.
+
+---
+
+## GÜN 13 — Ana Panel (Grafikler) ve Birim Testleri
+
+### 1) Ana Panel
+
+Uygulama açılınca gelen ekran. Sunuma bu ekranla başlamak iyi olur: bütün sistemin özeti tek bakışta görünüyor.
+
+| Bölüm | Ne gösteriyor | Nasıl hesaplanıyor |
+|---|---|---|
+| 6 özet kutusu | Merkez, eser, açık sergi, yaklaşan etkinlik, son 30 gün bilet ve ciro | `Count`, `Sum`; açık sergi `Sergi.AktifMi` (hesaplanan özellik) ile |
+| Günlük bilet satışı | Son 14 günün çubuk grafiği | Biletler `SatisTarihi.Date`'e göre `GroupBy`; satış olmayan günler de 0 olarak eklenir |
+| Bilet türleri | Halka grafik, yüzdeleriyle | `GroupBy(b => b.TurAdi)`. `TurAdi` her alt sınıfta farklı (**çok biçimlilik**) |
+| Merkezlere göre ciro | Yatay çubuk | `GroupBy(merkez)` + `Sum(Fiyat)` |
+| Yaklaşan etkinlikler | Doluluk ilerleme çubuğu (%) | `SatilanBilet * 100 / Kontenjan` |
+
+**Katman ayrımı:** Bütün veri `PanelServisi.Hazirla()`'dan tek bir nesne (`PanelOzeti`) olarak geliyor, **tek** veritabanı bağlantısıyla. Form hiçbir hesap yapmıyor; sadece kutulara, grafiklere ve tabloya dağıtıyor.
+
+**Grafikler:** DevExpress `ChartControl`. Her grafik bir `Series` (veri serisi); `ViewType.Bar`, `ViewType.Doughnut`. Veri `DataSource` ile bağlanıyor, `ArgumentDataMember` (X) ve `ValueDataMembers` (Y) alan adlarını söylüyor.
+
+**Anlat:** "5 Aralık'taki büyük çubuk örnek verilerden geliyor. Gişe'de bilet satıp Yenile'ye basarsam bugünün çubuğu ve sağ üstteki ciro anında artıyor."
+
+### 2) Birim testleri (`SanatMerkezi.Tests`, xUnit, 41 test)
+
+**Birim testi nedir?** Kodun küçük bir parçasını (bir metot, bir kural) otomatik deneyen kod. "Öğrenci bileti 400 ₺'lik etkinlikte 200 ₺ olmalı" gibi bir beklentiyi yazıyorum; Test Gezgini'nde tek tuşla hepsi çalışıyor. Bir değişiklik bir kuralı bozarsa test kırmızı olur.
+
+| Dosya | Örnek testler |
+|---|---|
+| `VarlikTestleri` | `FiyatHesapla_HerTurKendiKuraliylaHesaplar` (değişken türü `Bilet`, çalışan metot nesneye göre değişiyor: **çok biçimlilik**), `Etkinlik_NegatifKontenjanKabulEtmez` (**kapsülleme**), `BilgiOzeti_HerKisiTurundeFarkliCalisir` (**soyut metot**) |
+| `IsKuraliTestleri` | E-posta/telefon doğrulama (`[Theory]` ile birçok örnek), `Sifre_Sha256IleHashlenir`, rapor tarih kontrolü |
+| `YapayZekaTestleri` | `Oneri_ListedeOlmayanVeTekrarEdenNumaralarAtlanir`, `Oneri_IstemdeKisiselBilgiYoktur`, `SergiMetni_YapayZekaninYanitiniDondurur...` |
+
+**`[Fact]` ve `[Theory]`:** `[Fact]` tek bir durum. `[Theory]` + `[InlineData]` aynı testi farklı verilerle tekrar çalıştırıyor (ör. 6 farklı e-posta adresi). Her test 3 adım: **Hazırla – Çalıştır – Doğrula** (Arrange – Act – Assert).
+
+**Sahte yapay zeka (`SahteYapayZeka`):** Projenin en güzel test örneği.
+- `SergiMetniServisi` yapay zekayı yapıcıdan `IYapayZekaServisi` olarak alıyor (**bağımlılık enjeksiyonu**).
+- Testte gerçek Gemini yerine bu arayüzü uygulayan, internete çıkmayan, sabit yanıt döndüren bir sınıf veriyorum.
+- Sonuç: testler ücretsiz, hızlı, internet olmadan ve her seferinde aynı sonuçla çalışıyor. Ayrıca sahte sınıf kendisine gönderilen istemi saklıyor; "istemde eser adı var mı, kişisel bilgi yok mu" diye kontrol edebiliyorum.
+
+**Neden veritabanı testleri yok?** Birim testleri hızlı ve bağımsız olmalı. Veritabanına giden akışlar (kayıt, bilet satışı, rapor) `docs/TEST_SENARYOLARI.md`'deki elle test senaryolarıyla deneniyor.
+
+#### Ekranda gösterim
+1. Visual Studio → **Test → Test Gezgini** → **Tümünü Çalıştır** → 41 yeşil.
+2. `OgrenciBilet.IndirimOrani`'nı geçici olarak `0.40m` yap → testleri çalıştır → fiyat testleri **kırmızı** olur. Geri al → yeşil.
+   **Anlat:** "Biri yanlışlıkla indirim oranını değiştirirse testler hemen yakalıyor."
+
+### Hocanın sorabileceği sorular
+
+**S: Gerçek yapay zekayı test etmeden yapay zeka özelliğini nasıl test ettin?**
+C: Yapay zekanın kendisini değil, **benim kodumu** test ediyorum: istemi doğru hazırlıyor muyum, gelen yanıtı doğru çözümlüyor muyum, hatalı yanıtta doğru hatayı veriyor muyum. Bunun için arayüzü uygulayan sahte bir sınıf kullandım. Gerçek bağlantıyı ise elle denedim (test senaryoları Y1–Y7).
+
+**S: Ana Panel'deki sayılar nereden geliyor, formda mı hesaplanıyor?**
+C: Hayır, `PanelServisi`'nde LINQ ile hesaplanıyor; form sadece gösteriyor. Aynı veriyi başka bir ekranda göstermek istesem servisi tekrar kullanırım.
