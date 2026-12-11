@@ -66,7 +66,8 @@ namespace SanatMerkezi.UI.Temel
             Dugme("Düzenle", "Edit", Duzenle);
             Dugme("Sil", "Delete", Sil);
             Dugme("Yenile", "Refresh", Listele);
-            Dugme("Excel'e Aktar", "ExportToXLSX", ExceleAktar);
+            Dugme("Excel'e Aktar", "ExportToXLSX", () => DisariAktar(DisaAktarma.Excel));
+            Dugme("PDF'e Aktar", "ExportToPDF", () => DisariAktar(DisaAktarma.Pdf));
 
             // Tablo
             tablo.Dock = DockStyle.Fill;
@@ -186,28 +187,17 @@ namespace SanatMerkezi.UI.Temel
             }
         }
 
-        private void ExceleAktar()
+        /// <summary>
+        /// Kart görünümündeyken (ör. Eserler) aktarma tablo görünümünden yapılır; sonra eski görünüme dönülür.
+        /// Asıl aktarma işi Yardimcilar/DisaAktarma sınıfında (Satış Raporu ekranı da onu kullanıyor).
+        /// </summary>
+        private void DisariAktar(Action<GridControl, IWin32Window, string> aktar)
         {
-            using var dialog = new SaveFileDialog
-            {
-                Filter = "Excel dosyası (*.xlsx)|*.xlsx",
-                FileName = $"{Text} {DateTime.Now:yyyy-MM-dd}.xlsx"
-            };
-
-            if (dialog.ShowDialog(this) != DialogResult.OK)
-                return;
-
-            // Kart görünümündeyken (ör. Eserler) aktarma, tablo görünümünden yapılır; sonra eski görünüme dönülür.
             var oncekiGorunum = tablo.MainView;
             try
             {
                 tablo.MainView = gorunum;
-                tablo.ExportToXlsx(dialog.FileName);     // DevExpress: tabloyu görüldüğü gibi Excel'e aktarır
-                Mesaj.Bilgi($"Liste Excel dosyasına aktarıldı:\n{dialog.FileName}");
-            }
-            catch (Exception ex)
-            {
-                Mesaj.HataGoster(ex);
+                aktar(tablo, this, Text);
             }
             finally
             {
