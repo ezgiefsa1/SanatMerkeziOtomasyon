@@ -784,3 +784,71 @@ C: `IYapayZekaServisi`'ni uygulayan yeni bir sınıf yazmak yeterli. `SergiMetni
 
 **S: Sunucu meşgul olursa (HTTP 503) ne oluyor?**
 C: İlk denemede gerçekten 503 aldık: Google'ın sunucusu o an yoğundu. Bunun üzerine `GeminiServisi`'ne **yeniden deneme** ekledim: 503 veya 500 gelirse 2 sn, sonra 4 sn bekleyip toplam 3 kez deniyor. Yine olmazsa "sunucu çok yoğun, biraz sonra deneyin ya da modeli değiştirin" uyarısı çıkıyor. 400/403 gibi kalıcı hatalarda tekrar denemiyor, çünkü tekrar denemek sonucu değiştirmez.
+
+
+---
+
+## GÜN 12 — AI Asistan (Etkinlik Önerisi) ve Raporlar (Excel / PDF)
+
+### 1) AI Asistan: kişiye özel etkinlik önerisi
+
+**Ne yapıyor?** Gişe görevlisi bir ziyaretçi seçip **"Yapay zekaya sor"**'a basıyor. Yapay zeka, ziyaretçinin geçmişine ve profiline bakıp önümüzdeki günlerdeki etkinliklerden **en uygun 3 tanesini gerekçesiyle** öneriyor. Görevli bir öneriyi seçip **"Seçili etkinliğe bilet kes →"** derse Gişe ekranı, etkinlik ve ziyaretçi seçili halde açılıyor.
+
+**Yapay zekaya ne gidiyor?** (`EtkinlikOneriServisi.IstemHazirla`)
+- Ziyaretçi profili: öğrenci mi, müzekartı var mı, bülten abonesi mi
+- Daha önce bilet aldığı etkinlikler (ad, tür, merkez, tarih)
+- **Aday etkinlikler**: gelecekte olan, boş yeri olan, ziyaretçinin zaten bileti olmayan en yakın 25 etkinlik. Her biri **numaralı**: `[1] 19.12.2026 Cmt 11:00 | Atölye | ... | kalan 15 yer`
+- **Gönderilmeyenler:** ad, soyad, telefon, e-posta. Öneri için gerekmiyor (kişisel verilerin korunması). Ekranda da yazıyor.
+
+**Yanıt neden JSON?**
+Sergi metninde (11. gün) yanıt düz metindi; kullanıcı okuyordu. Burada yanıtı **program** okuyup tabloya koyuyor, o yüzden düzenli bir biçim gerekiyor:
+```json
+{ "oneriler": [ { "no": 3, "neden": "..." }, ... ], "genelYorum": "..." }
+```
+Gemini'ye `generationConfig.responseMimeType = "application/json"` gönderiyoruz, böylece yanıt geçerli JSON geliyor. Bunun için `IYapayZekaServisi.MetinUretAsync`'e `jsonYanit` parametresi eklendi.
+
+**Yapay zeka uydurursa?**
+Yapay zeka etkinlik adı değil **numara** döndürüyor. Program numarayı kendi listesinde arıyor (`YanitiCozumle`): listede olmayan ya da tekrar eden numara **atlanıyor**. Yani yapay zekanın olmayan bir etkinlik önermesi mümkün değil.
+
+**Fiyat:** Önerilen her etkinliğin fiyatı ziyaretçiye göre hesaplanıyor. Öğrenciyse `OgrenciBilet`, müzekartı varsa `MuzeKartBilet` nesnesi fabrikadan üretiliyor, `FiyatHesapla()` çağrılıyor (**çok biçimlilik**, Gişe'deki ile aynı mantık).
+
+**Gişe'ye geçiş:** `AnaForm.FormAc<T>()` artık açtığı formu döndürüyor: `FormAc<GiseForm>().Hazirla(etkinlikId, ziyaretciId)`. Gişe açık değilse açılıyor, açıksa öne geliyor; etkinlik ve ziyaretçi seçiliyor, bilet türü kendiliğinden seçiliyor.
+
+#### Ekranda gösterim
+1. Şeritte **AI Asistan** → ziyaretçi: **Elif Kaya**.
+2. Solda: "Elif Kaya - Öğrenci, Toplam 7 bilet" ve geçmiş (Renk Söyleşileri, çocuk atölyeleri).
+3. **Yapay zekaya sor** → 3 öneri, öğrenci fiyatıyla, her birinin yanında "Neden bu etkinlik?" ve altta asistanın notu.
+   **Anlat:** "Asistan aynı etkinliği tekrar önermedi; renk ilgisini pratiğe döken bir atölye ve rehberli turlar önerdi. Fiyatlar öğrenci indirimiyle hesaplandı."
+4. Bir öneri seç → **Seçili etkinliğe bilet kes →** → Gişe hazır açılıyor.
+
+### 2) Raporlar: Excel ve PDF
+
+| Ne | Nerede |
+|---|---|
+| **PDF'e Aktar** düğmesi | Tüm liste ekranlarında (Excel'in yanında) |
+| **Satış Raporu** ekranı | Şeritte **Raporlar → Satış Raporu** |
+| Ortak aktarma kodu | `Yardimcilar/DisaAktarma.cs` (`Excel`, `Pdf`) |
+
+**Satış Raporu** (`RaporServisi.SatisOzeti` + `SatisRaporuForm`):
+- Tarih aralığı seçiliyor (varsayılan: son 30 gün).
+- Biletler etkinliğe göre gruplanıyor (**LINQ GroupBy**). Her etkinlik için Tam / Öğrenci / Müzekart adedi (`b is OgrenciBilet` ile, kalıtım hiyerarşisi sayesinde), toplam bilet, **doluluk %** ve **ciro**.
+- Tablo **merkeze göre gruplu**; grup başlığında merkez toplamı, en altta genel toplam (DevExpress summary).
+- Bitiş tarihi başlangıçtan önceyse `DogrulamaException`.
+
+**PDF:** `PrintableComponentLink` ile yatay sayfa; üstte "Sanat Merkezi Otomasyonu - Satış Raporu ..." başlığı ve oluşturulma zamanı, altta "Sayfa 1 / 2". Kaydettikten sonra "Şimdi açılsın mı?" diye soruyor.
+
+**Kod tekrarından kaçınma:** Excel/PDF kodu tek bir statik sınıfta. Liste ekranları (generic `ListeFormuBase<T>` sayesinde 6 ekranın hepsi) ve Satış Raporu aynı metotları çağırıyor. Dosya başka programda açıksa (`IOException`) anlaşılır bir uyarı veriyor.
+
+### Hocanın sorabileceği sorular
+
+**S: Yapay zeka var olmayan bir etkinlik önerirse?**
+C: Edemez. Ona etkinlikleri numaralı listeyle veriyorum ve sadece numara döndürmesini istiyorum. Program numarayı kendi listesinde arıyor; listede yoksa o öneriyi atlıyor. Hiç geçerli öneri yoksa "tekrar deneyin" uyarısı çıkıyor.
+
+**S: Ziyaretçinin kişisel bilgileri yapay zekaya gidiyor mu?**
+C: Hayır. Ad, telefon ve e-posta gönderilmiyor; sadece öğrenci/müzekart bilgisi ve geçmiş etkinlik adları gidiyor. Öneri için bu kadarı yeterli.
+
+**S: Aynı arayüzü iki farklı iş için nasıl kullandın?**
+C: `IYapayZekaServisi` tek; sergi metni düz metin istiyor, etkinlik önerisi `jsonYanit: true` ile JSON istiyor. İki servis de (`SergiMetniServisi`, `EtkinlikOneriServisi`) yapay zekayı yapıcıdan alıyor (bağımlılık enjeksiyonu).
+
+**S: Rapordaki toplamları sen mi hesaplıyorsun?**
+C: Etkinlik başına adet ve ciroyu `RaporServisi` LINQ ile hesaplıyor. Merkez ve genel toplamları DevExpress tablosunun özet (summary) özelliği hesaplıyor; Excel ve PDF'e de geçiyor.

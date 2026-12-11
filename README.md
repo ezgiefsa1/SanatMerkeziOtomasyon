@@ -20,7 +20,7 @@ Birden fazla şubesi olan bir sanat kurumunun sergilerini, eser koleksiyonunu, e
 | `SanatMerkezi.Entities` | Veritabanı tablolarına karşılık gelen sınıflar | ✅ Tamamlandı |
 | `SanatMerkezi.DataAccess` | EF Core, DbContext, migration, generic repository, örnek veriler | ✅ Tamamlandı |
 | `SanatMerkezi.Business` | Servisler, doğrulama kuralları, özel istisna sınıfları, bilet satışı, giriş | ✅ Tamamlandı |
-| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü), Sergi, Etkinlik, Ziyaretçi ve Gişe/bilet satış ekranları) | 🔄 Devam ediyor |
+| `SanatMerkezi.UI` | DevExpress arayüzü (giriş, Ribbon ana form, generic liste/düzenleme formları; Merkez, Sanatçı, Eser (kart görünümü), Sergi, Etkinlik, Ziyaretçi, Gişe/bilet satış, AI Asistan ve Satış Raporu ekranları) | 🔄 Devam ediyor |
 
 ## Sınıf Hiyerarşisi
 
@@ -90,7 +90,21 @@ BaseEntity (abstract)
 | `SergiMetniServisi` | Business | Eser bilgilerinden istemi hazırlar; yapay zeka servisini yapıcıdan alır (bağımlılık enjeksiyonu) |
 | `YapayZekaException` | Business | Anahtar yok/geçersiz, kota doldu, bağlantı yok gibi durumlar için özel istisna |
 
+**AI Asistan (kişiye özel etkinlik önerisi):** Şeritteki *AI Asistan* ekranında bir ziyaretçi seçilir. Ziyaretçinin profili (öğrenci, müzekart) ve daha önce bilet aldığı etkinlikler ile önümüzdeki günlerde yeri olan etkinlikler Gemini'ye gönderilir. Yapay zeka en uygun 3 etkinliği gerekçesiyle JSON biçiminde döndürür; uygulama bunları ziyaretçinin ödeyeceği fiyatla (öğrenci/müzekart indirimi uygulanmış) tabloda gösterir. *Seçili etkinliğe bilet kes* düğmesi Gişe ekranını etkinlik ve ziyaretçi seçili halde açar.
+
+| Sınıf | Görevi |
+|---|---|
+| `EtkinlikOneriServisi` | İstemi hazırlar, JSON yanıtı çözümler, numaraları gerçek etkinliklerle eşleştirir (listede olmayan numara atlanır) |
+| `AiAsistanForm` | Ziyaretçi seçimi, geçmiş biletler, öneriler tablosu |
+
+Gizlilik: yapay zekaya ziyaretçinin adı, telefonu ve e-postası gönderilmez.
+
 API anahtarı ve model adı `appsettings.json` dosyasından okunur; kodda veya depoda yer almaz.
+
+## Raporlar ve Dışa Aktarma
+
+- **Satış Raporu:** Seçilen tarih aralığında satılan biletler merkeze göre gruplanır. Her etkinlik için tam/öğrenci/müzekart adedi, doluluk oranı ve ciro; her merkez ve tüm rapor için toplamlar gösterilir.
+- **Excel ve PDF:** Tüm liste ekranlarında ve Satış Raporu'nda *Excel'e Aktar* ve *PDF'e Aktar* düğmeleri vardır. PDF yatay sayfada, başlık, tarih ve sayfa numarasıyla oluşturulur.
 
 ## Veri Kaynağı
 
