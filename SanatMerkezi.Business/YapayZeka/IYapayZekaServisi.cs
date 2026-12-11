@@ -24,7 +24,11 @@ namespace SanatMerkezi.Business.YapayZeka
         /// async/Task: İstek internet üzerinden birkaç saniye sürer; bu sırada ekran donmasın diye
         /// "asenkron" çalışır. Arayüz, await ile sonucu bekler ama kullanıcı ekranı kullanmaya devam edebilir.
         /// </summary>
-        Task<string> MetinUretAsync(string istem, CancellationToken iptal = default);
+        /// <param name="jsonYanit">
+        /// true ise yapay zekadan yanıtı düz metin değil JSON biçiminde vermesi istenir.
+        /// Programın okuyup işleyeceği yanıtlarda (ör. etkinlik önerileri listesi) kullanılır.
+        /// </param>
+        Task<string> MetinUretAsync(string istem, bool jsonYanit = false, CancellationToken iptal = default);
     }
 
     /// <summary>Yapay zeka isteği başarısız olduğunda (anahtar yok/yanlış, kota doldu, internet yok...).</summary>

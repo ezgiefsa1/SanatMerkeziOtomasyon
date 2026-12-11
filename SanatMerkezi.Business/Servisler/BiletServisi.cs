@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using SanatMerkezi.Business.Istisnalar;
 using SanatMerkezi.DataAccess.Context;
@@ -128,6 +128,17 @@ namespace SanatMerkezi.Business.Servisler
                           .ToList();
         }
 
+        /// <summary>Bir ziyaretçinin aldığı biletler, etkinlik bilgisiyle (AI Asistan geçmişi için).</summary>
+        public List<Bilet> ZiyaretciBiletleri(int ziyaretciId)
+        {
+            using var context = new SanatMerkeziContext();
+            return context.Biletler.AsNoTracking()
+                          .Include(b => b.Etkinlik).ThenInclude(e => e.Merkez)
+                          .Where(b => b.ZiyaretciId == ziyaretciId)
+                          .OrderByDescending(b => b.Etkinlik.Tarih)
+                          .ToList();
+        }
+
         /// <summary>Son satışlar (gişe ekranındaki geçmiş listesi ve raporlar için).</summary>
         public List<Bilet> SonSatislar(int adet = 50)
         {
@@ -140,4 +151,4 @@ namespace SanatMerkezi.Business.Servisler
                           .ToList();
         }
     }
-}
+}

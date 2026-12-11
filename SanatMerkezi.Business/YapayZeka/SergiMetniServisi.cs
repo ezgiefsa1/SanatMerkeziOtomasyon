@@ -38,7 +38,7 @@ namespace SanatMerkezi.Business.YapayZeka
             if (string.IsNullOrWhiteSpace(eser.Ad))
                 throw new Istisnalar.DogrulamaException("Sergi metni üretmek için önce eser adını girin.");
 
-            return _yapayZeka.MetinUretAsync(IstemHazirla(eser, sanatci), iptal);
+            return _yapayZeka.MetinUretAsync(IstemHazirla(eser, sanatci), iptal: iptal);
         }
 
         /// <summary>

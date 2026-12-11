@@ -47,7 +47,7 @@ namespace SanatMerkezi.Business.YapayZeka
 
         public bool HazirMi => !string.IsNullOrWhiteSpace(_apiAnahtari);
 
-        public async Task<string> MetinUretAsync(string istem, CancellationToken iptal = default)
+        public async Task<string> MetinUretAsync(string istem, bool jsonYanit = false, CancellationToken iptal = default)
         {
             if (!HazirMi)
                 throw new YapayZekaException(
@@ -58,7 +58,7 @@ namespace SanatMerkezi.Business.YapayZeka
             // tekrar deniyoruz. Ücretsiz kullanımda Google'ın sunucuları zaman zaman meşgul olabiliyor.
             for (int deneme = 1; ; deneme++)
             {
-                using HttpResponseMessage yanit = await IstekGonder(istem, iptal);
+                using HttpResponseMessage yanit = await IstekGonder(istem, jsonYanit, iptal);
                 string govde = await yanit.Content.ReadAsStringAsync(iptal);
 
                 if (yanit.IsSuccessStatusCode)
@@ -74,15 +74,12 @@ namespace SanatMerkezi.Business.YapayZeka
         }
 
         /// <summary>Tek bir HTTP isteği gönderir. Ağ hatalarını YapayZekaException'a çevirir.</summary>
-        private async Task<HttpResponseMessage> IstekGonder(string istem, CancellationToken iptal)
+        private async Task<HttpResponseMessage> IstekGonder(string istem, bool jsonYanit, CancellationToken iptal)
         {
             // HttpRequestMessage her denemede yeniden oluşturulmalı (aynı nesne iki kez gönderilemez)
             using var istek = new HttpRequestMessage(HttpMethod.Post, string.Format(AdresKalibi, _model))
             {
-                Content = JsonContent.Create(new
-                {
-                    contents = new[] { new { parts = new[] { new { text = istem } } } }
-                })
+                Content = JsonContent.Create(IstekGovdesi(istem, jsonYanit))
             };
             istek.Headers.Add("x-goog-api-key", _apiAnahtari!);
 
@@ -98,6 +95,21 @@ namespace SanatMerkezi.Business.YapayZeka
             {
                 throw new YapayZekaException("Yapay zeka servisine bağlanılamadı. İnternet bağlantınızı kontrol edin.", ex);
             }
+        }
+
+        /// <summary>
+        /// İstek gövdesi. JSON yanıt isteniyorsa "generationConfig.responseMimeType" eklenir;
+        /// Gemini bu durumda yanıtı geçerli JSON olarak döndürür.
+        /// </summary>
+        private static Dictionary<string, object> IstekGovdesi(string istem, bool jsonYanit)
+        {
+            var govde = new Dictionary<string, object>
+            {
+                ["contents"] = new[] { new { parts = new[] { new { text = istem } } } }
+            };
+            if (jsonYanit)
+                govde["generationConfig"] = new { responseMimeType = "application/json" };
+            return govde;
         }
 
         /// <summary>Yanıt JSON'undan üretilen metni çıkarır: candidates[0].content.parts[*].text</summary>
