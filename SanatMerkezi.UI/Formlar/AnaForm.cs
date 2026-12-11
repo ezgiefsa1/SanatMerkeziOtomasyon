@@ -7,6 +7,7 @@ using SanatMerkezi.Business.Servisler;
 using SanatMerkezi.Entities.Enumlar;
 using SanatMerkezi.UI.Formlar.Gise;
 using SanatMerkezi.UI.Formlar.Kayitlar;
+using SanatMerkezi.UI.Formlar.Raporlar;
 using SanatMerkezi.UI.Formlar.Asistan;
 using SanatMerkezi.UI.Yardimcilar;
 
@@ -59,13 +60,16 @@ namespace SanatMerkezi.UI.Formlar
             var grpGise = new RibbonPageGroup("Gişe");
             grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => FormAc<GiseForm>()));
 
+            var grpRaporlar = new RibbonPageGroup("Raporlar");
+            grpRaporlar.ItemLinks.Add(Dugme("Satış Raporu", "business objects/bo_report", () => FormAc<SatisRaporuForm>()));
+
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
             grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => FormAc<AiAsistanForm>()));
 
             var grpOturum = new RibbonPageGroup("Oturum");
             grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "outlook inspired/close", OturumuKapat));
 
-            sayfa.Groups.AddRange(new[] { grpGenel, grpKayitlar, grpGise, grpYapayZeka, grpOturum });
+            sayfa.Groups.AddRange(new[] { grpGenel, grpKayitlar, grpGise, grpRaporlar, grpYapayZeka, grpOturum });
             ribbon.Pages.Add(sayfa);
 
             // ---------------- DURUM ÇUBUĞU ----------------
