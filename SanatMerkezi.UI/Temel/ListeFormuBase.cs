@@ -113,12 +113,19 @@ namespace SanatMerkezi.UI.Temel
             Listele();
         }
 
+        /// <summary>
+        /// Tabloda gösterilecek kayıtlar. Varsayılan: servisin Listele() metodu.
+        /// virtual: bir ekran farklı bir sorgu ya da filtre kullanmak isterse ezebilir
+        /// (ör. Eserler ekranı sergi ve merkez bilgisini de getirip filtreliyor).
+        /// </summary>
+        protected virtual IEnumerable<T> VeriGetir() => Servis.Listele();
+
         /// <summary>Tabloyu veritabanından yeniden doldurur.</summary>
         protected void Listele()
         {
             try
             {
-                tablo.DataSource = Servis.Listele();
+                tablo.DataSource = VeriGetir().ToList();
                 gorunum.BestFitColumns();
             }
             catch (Exception ex)
