@@ -1,0 +1,98 @@
+erDiagram
+    Merkezler ||--o{ Sergiler : "düzenler"
+    Merkezler ||--o{ Etkinlikler : "ev sahipliği yapar"
+    Sanatcilar ||--o{ Eserler : "üretir"
+    Sergiler ||--o{ SergiEserleri : ""
+    Eserler ||--o{ SergiEserleri : ""
+    Sergiler |o--o{ Etkinlikler : "bağlı etkinlik"
+    Etkinlikler ||--o{ Biletler : "için satılır"
+    Ziyaretciler ||--o{ Biletler : "satın alır"
+
+    Merkezler {
+        int Id PK
+        nvarchar(100) Ad UK "benzersiz"
+        nvarchar(250) Adres
+        nvarchar(20) Telefon
+        nvarchar(250) CalismaSaatleri
+        datetime2 KayitTarihi
+    }
+    Sanatcilar {
+        int Id PK
+        nvarchar(50) Ad
+        nvarchar(50) Soyad
+        int DogumYili "boş olabilir"
+        int OlumYili "boş olabilir"
+        nvarchar(50) Uyruk
+        nvarchar(4000) Biyografi
+        datetime2 KayitTarihi
+    }
+    Eserler {
+        int Id PK
+        nvarchar(150) Ad
+        int Yil "boş olabilir"
+        nvarchar(100) Teknik
+        nvarchar(50) Boyut
+        nvarchar(4000) Aciklama "yapay zeka sergi metni"
+        nvarchar(30) EnvanterNo
+        int Durum "EserDurumu enum"
+        varbinary(max) Gorsel
+        int SanatciId FK
+        datetime2 KayitTarihi
+    }
+    Sergiler {
+        int Id PK
+        nvarchar(150) Ad
+        datetime2 BaslangicTarihi
+        datetime2 BitisTarihi "boşsa kalıcı sergi"
+        nvarchar(4000) Aciklama
+        int MerkezId FK
+        datetime2 KayitTarihi
+    }
+    SergiEserleri {
+        int SergilerId PK, FK
+        int EserlerId PK, FK
+    }
+    Etkinlikler {
+        int Id PK
+        nvarchar(150) Ad
+        int Tur "EtkinlikTuru enum"
+        datetime2 Tarih
+        int SureDakika
+        int Kontenjan
+        decimal Ucret "10,2 hassasiyet"
+        nvarchar(4000) Aciklama
+        int MerkezId FK
+        int SergiId FK "boş olabilir"
+        datetime2 KayitTarihi
+    }
+    Ziyaretciler {
+        int Id PK
+        nvarchar(50) Ad
+        nvarchar(50) Soyad
+        nvarchar(20) Telefon
+        nvarchar(100) Email
+        bit OgrenciMi
+        bit MuzeKartVarMi
+        bit BultenAbonesi
+        datetime2 KayitTarihi
+    }
+    Biletler {
+        int Id PK
+        nvarchar(20) BiletTipi "Tam / Ogrenci / MuzeKart (TPH)"
+        int EtkinlikId FK
+        int ZiyaretciId FK
+        datetime2 SatisTarihi
+        decimal Fiyat "10,2 - satış anındaki fiyat"
+        nvarchar(30) SatanPersonel
+        datetime2 KayitTarihi
+    }
+    Personeller {
+        int Id PK
+        nvarchar(50) Ad
+        nvarchar(50) Soyad
+        nvarchar(30) KullaniciAdi UK "benzersiz"
+        nvarchar(64) SifreHash "SHA-256"
+        int Rol "PersonelRolu enum"
+        bit AktifMi
+        datetime2 KayitTarihi
+    }
