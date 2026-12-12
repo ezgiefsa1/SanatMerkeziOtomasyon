@@ -32,6 +32,9 @@ namespace SanatMerkezi.UI.Temel
         protected readonly GridControl tablo = new GridControl();
         protected readonly GridView gorunum = new GridView();
         protected readonly PanelControl dugmePaneli = new PanelControl();
+        protected readonly Panel baslikPaneli = new Panel();
+        private readonly Label lblBaslik = new Label();
+        private readonly Label lblKayitSayisi = new Label();
         private int _dugmeX = 12;     // bir sonraki düğmenin soldan konumu
 
         // ---------------- ALT SINIFLARIN DOLDURACAĞI KISIMLAR ----------------
@@ -83,8 +86,26 @@ namespace SanatMerkezi.UI.Temel
             gorunum.OptionsFind.AlwaysVisible = true;               // üstte arama kutusu
             gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
             gorunum.DoubleClick += (gonderen, e) => Duzenle();      // satıra çift tıklayınca düzenle
+            Tema.TabloStili(gorunum);
 
+            // Ekran başlığı (taslaktaki gibi): büyük başlık ve altında kayıt sayısı
+            baslikPaneli.Dock = DockStyle.Top;
+            baslikPaneli.Height = 74;
+            baslikPaneli.BackColor = Tema.Zemin;
+            lblBaslik.AutoSize = true;
+            lblBaslik.Location = new Point(14, 8);
+            lblBaslik.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            lblBaslik.ForeColor = Tema.Metin;
+            lblKayitSayisi.AutoSize = true;
+            lblKayitSayisi.Location = new Point(17, 44);
+            lblKayitSayisi.Font = new Font("Segoe UI", 10F);
+            lblKayitSayisi.ForeColor = Tema.IkincilMetin;
+            baslikPaneli.Controls.AddRange(new Control[] { lblBaslik, lblKayitSayisi });
+            TextChanged += (gonderen, e) => lblBaslik.Text = Text;    // başlık = formun adı (Merkezler, Sanatçılar...)
+
+            // Yerleşim: düğmeler en üstte, altında başlık, kalan alan tablo (sondan eklenen önce yerleşir)
             Controls.Add(tablo);
+            Controls.Add(baslikPaneli);
             Controls.Add(dugmePaneli);
         }
 
@@ -125,7 +146,9 @@ namespace SanatMerkezi.UI.Temel
         {
             try
             {
-                tablo.DataSource = VeriGetir().ToList();
+                List<T> kayitlar = VeriGetir().ToList();
+                tablo.DataSource = kayitlar;
+                lblKayitSayisi.Text = $"{kayitlar.Count} kayıt";
                 gorunum.BestFitColumns();
             }
             catch (Exception ex)

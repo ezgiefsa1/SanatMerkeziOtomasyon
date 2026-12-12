@@ -1,6 +1,8 @@
 using DevExpress.LookAndFeel;
 using DevExpress.Skins;
 using DevExpress.Utils.Svg;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Views.Grid;
 
 namespace SanatMerkezi.UI.Yardimcilar
 {
@@ -35,9 +37,31 @@ namespace SanatMerkezi.UI.Yardimcilar
         /// <summary>Grafiklerde sırayla kullanılacak renkler (halka grafik dilimleri vb.).</summary>
         public static readonly Color[] GrafikRenkleri = { Vurgu, Hardal, Kiremit, Color.FromArgb(0x6B, 0x8F, 0x71), IkincilMetin };
 
+        /// <summary>
+        /// Taslaktaki tablo görünümü: ferah satırlar, dikey çizgi yok, başlıklar gri ve yarı kalın.
+        /// Bütün ekranlardaki tablolar (liste ekranları, gişe, raporlar...) bu tek metodu çağırır.
+        /// </summary>
+        public static void TabloStili(GridView gorunum)
+        {
+            gorunum.RowHeight = 34;
+            gorunum.ColumnPanelRowHeight = 36;
+            gorunum.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
+            gorunum.OptionsView.ShowIndicator = false;
+            gorunum.Appearance.HeaderPanel.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            gorunum.Appearance.HeaderPanel.ForeColor = IkincilMetin;
+            gorunum.Appearance.FocusedRow.BackColor = VurguAcik;
+            gorunum.Appearance.FocusedRow.ForeColor = Metin;
+            gorunum.Appearance.HideSelectionRow.BackColor = VurguAcik;
+            gorunum.Appearance.HideSelectionRow.ForeColor = Metin;
+        }
+
         /// <summary>Program.cs'de, ilk form açılmadan önce bir kez çağrılır.</summary>
         public static void Uygula()
         {
+            // Bütün DevExpress kontrollerinin varsayılan yazısı (taslaktaki gibi biraz daha büyük ve okunaklı).
+            // İlk kontrol oluşturulmadan önce ayarlanmalı.
+            WindowsFormsSettings.DefaultFont = new Font("Segoe UI", 10F);
+
             UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
 
             // Temanın o an etkin paleti; adı yoksa (WXI'da varsayılan durum) temanın varsayılan paleti.
