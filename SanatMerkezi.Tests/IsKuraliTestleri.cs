@@ -54,6 +54,18 @@ namespace SanatMerkezi.Tests
             Assert.NotEqual(SifreYardimcisi.Hashle("gise123"), SifreYardimcisi.Hashle("Gise123"));
         }
 
+        [Theory]
+        [InlineData("2026-12-13", "2026-12-07")]   // pazar -> önceki pazartesi
+        [InlineData("2026-12-14", "2026-12-14")]   // pazartesi -> kendisi
+        [InlineData("2026-12-16", "2026-12-14")]   // çarşamba
+        [InlineData("2027-01-02", "2026-12-28")]   // cumartesi, yıl dönümü
+        public void Gise_HaftaninPazartesisiDogruBulunur(string gun, string beklenen)
+        {
+            DateTime sonuc = EtkinlikServisi.HaftaninPazartesisi(DateTime.Parse(gun));
+
+            Assert.Equal(DateTime.Parse(beklenen), sonuc);
+        }
+
         [Fact]
         public void Rapor_BitisBaslangictanOnceyseDogrulamaHatasiVerir()
         {
