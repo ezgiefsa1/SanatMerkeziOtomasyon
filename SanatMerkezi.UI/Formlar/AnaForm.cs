@@ -190,7 +190,13 @@ namespace SanatMerkezi.UI.Formlar
 
             if (aktif is IEkranIslemleri ekran)
             {
-                RibbonPage sayfa = ekran.SeritSekmesi == "Raporlar" ? sayfaRaporlar : sayfaKayitlar;
+                RibbonPage sayfa = ekran.SeritSekmesi switch
+                {
+                    "Giriş" => sayfaGiris,
+                    "Raporlar" => sayfaRaporlar,
+                    "Yapay Zeka" => sayfaYapayZeka,
+                    _ => sayfaKayitlar
+                };
                 foreach (var grup in ekran.Islemler.GroupBy(i => i.Grup))
                 {
                     var ribbonGrubu = new RibbonPageGroup(grup.Key);
