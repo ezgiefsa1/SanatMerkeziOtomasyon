@@ -65,7 +65,7 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
         {
             Text = "Eserler";
             Dugme("Kart Görünümü", "Picture", () => tablo.MainView = kartlar);
-            Dugme("Liste Görünümü", "Index", () => tablo.MainView = gorunum);
+            Dugme("Liste Görünümü", "ListBullets", () => tablo.MainView = gorunum);
 
             baslikPaneli.Visible = false;     // bu ekranın kendi başlığı var ("Koleksiyon" + filtreler)
             Controls.Add(FiltrePaneli());
