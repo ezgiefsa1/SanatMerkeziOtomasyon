@@ -49,6 +49,20 @@ namespace SanatMerkezi.Entities
             _ => "Depoda"
         };
 
+        /// <summary>
+        /// Eserin yapıldığı yüzyıl: 1865 -> "19. yüzyıl", 1912 -> "20. yüzyıl".
+        /// Koleksiyon ekranındaki "Dönem" filtresi için. Sadece getter'ı olduğu için veritabanına eklenmez.
+        /// </summary>
+        public string Donem => Yil.HasValue ? $"{(Yil.Value - 1) / 100 + 1}. yüzyıl" : "Bilinmiyor";
+
+        /// <summary>
+        /// Eserin yer aldığı sergiler ve merkezleri: "Lumina: Renk ve Işık Sanatı · Mistral Sanat Merkezi".
+        /// Sergiler (ve sergilerin merkezleri) birlikte yüklendiyse dolu gelir.
+        /// </summary>
+        public string SergiBilgisi => Sergiler == null || Sergiler.Count == 0
+            ? "Herhangi bir sergide değil"
+            : string.Join(", ", Sergiler.Select(s => s.Merkez != null ? $"{s.Ad} · {s.Merkez.Ad}" : s.Ad));
+
         public override string ToString() => Ad;
     }
 }
