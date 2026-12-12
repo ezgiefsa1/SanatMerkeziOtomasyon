@@ -1,7 +1,6 @@
 using DevExpress.Utils;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using SanatMerkezi.Business.Servisler;
@@ -9,47 +8,53 @@ using SanatMerkezi.UI.Yardimcilar;
 // XtraCharts ile ad çakışmasın diye WinForms türleri açıkça belirtiliyor
 using Padding = System.Windows.Forms.Padding;
 using Panel = System.Windows.Forms.Panel;
+using Label = System.Windows.Forms.Label;
 
 namespace SanatMerkezi.UI.Formlar
 {
     /// <summary>
-    /// ANA PANEL (gösterge paneli / dashboard)
+    /// ANA PANEL (gösterge paneli) — tasarım taslağındaki düzen
     ///
     ///  ┌──────────────────────────────────────────────────────────────────┐
-    ///  │ Hoş geldin, ...                                       [Yenile]   │
-    ///  ├──────┬──────┬──────┬──────┬──────────┬──────────────────────────┤
-    ///  │Merkez│ Eser │Sergi │Etkin.│30g bilet │ 30g ciro                 │  özet kutuları
-    ///  ├──────┴──────┴──────┴──┬───┴──────────┴──────────────────────────┤
-    ///  │ Günlük satış (çubuk)  │ Bilet türleri (halka)                    │
-    ///  ├───────────────────────┼──────────────────────────────────────────┤
-    ///  │ Merkezlere göre ciro  │ Yaklaşan etkinlikler + doluluk çubuğu    │
-    ///  └───────────────────────┴──────────────────────────────────────────┘
+    ///  │ İyi akşamlar, ...                                     [Yenile]   │
+    ///  │ 12 Aralık 2026 Cumartesi · 7 merkez                              │
+    ///  ├───────────────┬───────────────┬───────────────┬──────────────────┤
+    ///  │ Bugün satılan │ Açık sergi    │ Bu hafta      │ Satılan bilet    │  4 kart
+    ///  │ bilet         │               │ etkinlik      │ (bu ay)          │
+    ///  ├───────────────┴───────────────┴───┬───────────┴──────────────────┤
+    ///  │ Merkezlere göre bilet satışı      │ Kontenjanı dolmak üzere      │
+    ///  │ (yatay çubuk grafik)              │ (renkli doluluk çubukları)   │
+    ///  ├───────────────────────────────────┴──────────────────────────────┤
+    ///  │ Bugünkü etkinlikler (tablo)                                      │
+    ///  └──────────────────────────────────────────────────────────────────┘
     ///
     /// Bütün veri PanelServisi.Hazirla()'dan tek nesne (PanelOzeti) olarak gelir.
-    /// Bu form hesap yapmaz; sadece veriyi kutulara, grafiklere ve tabloya dağıtır.
-    /// Grafikler DevExpress ChartControl ile çiziliyor.
+    /// Bu form hesap yapmaz; sadece veriyi kartlara, grafiğe ve tablolara dağıtır.
+    /// Renkler Yardimcilar/Tema.cs'den gelir.
     /// </summary>
     public class AnaPanelForm : XtraForm
     {
         private readonly PanelServisi _servis = new PanelServisi();
 
-        // Özet kutularındaki değer etiketleri
-        private readonly LabelControl lblMerkez = new LabelControl();
-        private readonly LabelControl lblEser = new LabelControl();
-        private readonly LabelControl lblSergi = new LabelControl();
-        private readonly LabelControl lblEtkinlik = new LabelControl();
-        private readonly LabelControl lblBilet = new LabelControl();
-        private readonly LabelControl lblCiro = new LabelControl();
+        private readonly Label lblSelam = new Label();
+        private readonly Label lblAltBaslik = new Label();
 
-        // Grafikler
-        private readonly ChartControl grafikGunluk = new ChartControl();
-        private readonly ChartControl grafikTur = new ChartControl();
+        // Kartlar: büyük değer + küçük not
+        private readonly Label lblBugunDeger = new Label(), lblBugunNot = new Label();
+        private readonly Label lblSergiDeger = new Label(), lblSergiNot = new Label();
+        private readonly Label lblHaftaDeger = new Label(), lblHaftaNot = new Label();
+        private readonly Label lblAyDeger = new Label(), lblAyNot = new Label();
+
+        // Merkezlere göre bilet satışı
+        private readonly Label lblMerkezBaslik = new Label();
         private readonly ChartControl grafikMerkez = new ChartControl();
-        private readonly Series seriGunluk = new Series("Satılan bilet", ViewType.Bar);
-        private readonly Series seriTur = new Series("Bilet türü", ViewType.Doughnut);
-        private readonly Series seriMerkez = new Series("Ciro", ViewType.Bar);
+        private readonly Series seriMerkez = new Series("Bilet", ViewType.Bar);
 
-        // Yaklaşan etkinlikler
+        // Kontenjanı dolmak üzere
+        private readonly TableLayoutPanel dolulukListesi = new TableLayoutPanel();
+
+        // Bugünkü etkinlikler
+        private readonly Label lblGunBaslik = new Label();
         private readonly GridControl tablo = new GridControl();
         private readonly GridView gorunum = new GridView();
 
@@ -65,150 +70,189 @@ namespace SanatMerkezi.UI.Formlar
 
         private void ArayuzuOlustur()
         {
-            // ---------- Başlık ----------
-            var ust = new PanelControl { Dock = DockStyle.Top, Height = 78, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+            BackColor = Tema.Zemin;
 
-            var lblHosgeldin = new LabelControl
+            var govde = new TableLayoutPanel
             {
-                Text = $"Hoş geldin, {Oturum.AktifPersonel?.AdSoyad}",
-                Location = new Point(24, 12)
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 4,
+                Padding = new Padding(28, 22, 28, 22),
+                BackColor = Tema.Zemin
             };
-            lblHosgeldin.Appearance.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            govde.RowStyles.Add(new RowStyle(SizeType.Absolute, 76));     // karşılama
+            govde.RowStyles.Add(new RowStyle(SizeType.AutoSize));          // kartlar (yazı boyutuna göre)
+            govde.RowStyles.Add(new RowStyle(SizeType.Percent, 60));      // grafik + doluluk
+            govde.RowStyles.Add(new RowStyle(SizeType.Percent, 40));      // günün etkinlikleri
 
-            var lblTarih = new LabelControl
-            {
-                Text = $"{DateTime.Today:d MMMM yyyy, dddd} · Satış özetleri son {PanelOzeti.SatisGunSayisi} günü kapsar",
-                Location = new Point(26, 50)
-            };
-            lblTarih.Appearance.ForeColor = Color.DimGray;
+            govde.Controls.Add(Karsilama(), 0, 0);
+            govde.Controls.Add(Kartlar(), 0, 1);
+            govde.Controls.Add(OrtaSatir(), 0, 2);
+            govde.Controls.Add(Bolum(lblGunBaslik, "Bugünkü etkinlikler", Tablo()), 0, 3);
 
-            var btnYenile = new SimpleButton
-            {
-                Text = "Yenile",
-                Size = new Size(110, 34),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
+            Controls.Add(govde);
+        }
+
+        private Control Karsilama()
+        {
+            var panel = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Zemin };
+
+            lblSelam.AutoSize = true;
+            lblSelam.Location = new Point(0, 0);
+            lblSelam.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
+            lblSelam.ForeColor = Tema.Metin;
+
+            lblAltBaslik.AutoSize = true;
+            lblAltBaslik.Location = new Point(2, 42);
+            lblAltBaslik.Font = new Font("Segoe UI", 10.5F);
+            lblAltBaslik.ForeColor = Tema.IkincilMetin;
+
+            var btnYenile = new SimpleButton { Text = "Yenile", Size = new Size(110, 34), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnYenile.ImageOptions.ImageUri.Uri = "Refresh;Size16x16";
             btnYenile.Click += (gonderen, e) => Yenile();
-            ust.Resize += (gonderen, e) => btnYenile.Location = new Point(ust.Width - btnYenile.Width - 24, 20);
+            panel.Resize += (gonderen, e) => btnYenile.Location = new Point(panel.Width - btnYenile.Width, 8);
 
-            ust.Controls.AddRange(new Control[] { lblHosgeldin, lblTarih, btnYenile });
-
-            // ---------- Özet kutuları (6 sütun, eşit genişlik) ----------
-            var kutular = new TableLayoutPanel { Dock = DockStyle.Top, Height = 112, ColumnCount = 6, RowCount = 1, Padding = new Padding(16, 0, 16, 0) };
-            for (int i = 0; i < 6; i++)
-                kutular.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / 6));
-
-            kutular.Controls.Add(OzetKutusu(lblMerkez, "Merkez", Color.FromArgb(46, 125, 199)), 0, 0);
-            kutular.Controls.Add(OzetKutusu(lblEser, "Koleksiyondaki eser", Color.FromArgb(142, 68, 173)), 1, 0);
-            kutular.Controls.Add(OzetKutusu(lblSergi, "Açık sergi", Color.FromArgb(39, 174, 96)), 2, 0);
-            kutular.Controls.Add(OzetKutusu(lblEtkinlik, "Yaklaşan etkinlik", Color.FromArgb(230, 126, 34)), 3, 0);
-            kutular.Controls.Add(OzetKutusu(lblBilet, $"Satılan bilet (son {PanelOzeti.SatisGunSayisi} gün)", Color.FromArgb(22, 160, 133)), 4, 0);
-            kutular.Controls.Add(OzetKutusu(lblCiro, $"Ciro (son {PanelOzeti.SatisGunSayisi} gün)", Color.FromArgb(192, 57, 43)), 5, 0);
-
-            // ---------- Gövde: 2 x 2 ----------
-            var govde = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(16, 8, 16, 16) };
-            govde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            govde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            govde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            govde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-
-            GunlukGrafigiHazirla();
-            TurGrafigiHazirla();
-            MerkezGrafigiHazirla();
-            TabloyuHazirla();
-
-            govde.Controls.Add(Cerceve($"Günlük bilet satışı (son {PanelOzeti.GrafikGunSayisi} gün)", grafikGunluk), 0, 0);
-            govde.Controls.Add(Cerceve("Bilet türlerine göre dağılım", grafikTur), 1, 0);
-            govde.Controls.Add(Cerceve("Merkezlere göre ciro (₺)", grafikMerkez), 0, 1);
-            govde.Controls.Add(Cerceve("Yaklaşan etkinlikler ve doluluk", tablo), 1, 1);
-
-            // Dock sırası: önce dolgu, sonra üsttekiler (sondan eklenen en üste yerleşir)
-            Controls.Add(govde);
-            Controls.Add(kutular);
-            Controls.Add(ust);
+            panel.Controls.AddRange(new Control[] { lblSelam, lblAltBaslik, btnYenile });
+            return panel;
         }
 
-        /// <summary>Solunda renkli şerit olan bir özet kutusu.</summary>
-        private static Control OzetKutusu(LabelControl lblDeger, string baslik, Color renk)
+        /// <summary>4 eşit genişlikte beyaz kart.</summary>
+        private Control Kartlar()
         {
-            var kutu = new PanelControl { Dock = DockStyle.Fill, Margin = new Padding(6, 4, 6, 8) };
+            var satir = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 0, 0, 16), BackColor = Tema.Zemin };
+            for (int i = 0; i < 4; i++)
+                satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
 
-            var serit = new Panel { Dock = DockStyle.Left, Width = 6, BackColor = renk };
+            satir.Controls.Add(Kart("Bugün satılan bilet", lblBugunDeger, lblBugunNot), 0, 0);
+            satir.Controls.Add(Kart("Açık sergi", lblSergiDeger, lblSergiNot), 1, 0);
+            satir.Controls.Add(Kart("Bu hafta etkinlik", lblHaftaDeger, lblHaftaNot), 2, 0);
+            satir.Controls.Add(Kart("Satılan bilet (bu ay)", lblAyDeger, lblAyNot), 3, 0);
+            return satir;
+        }
+
+        private static Control Kart(string baslik, Label lblDeger, Label lblNot)
+        {
+            var kart = CerceveliPanel();
+            kart.Dock = DockStyle.Fill;
+            kart.AutoSize = true;
+            kart.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            kart.Margin = new Padding(0, 0, 16, 0);
+            kart.Padding = new Padding(18, 14, 18, 14);
+
+            // Yazılar üst üste "Dock = Top" ile dizilir; ekran ölçeklendirmesinde (%125, %150) kesilmez.
+            var lblBaslik = new Label { Text = baslik, AutoSize = true, Dock = DockStyle.Top, Font = new Font("Segoe UI", 10F), ForeColor = Tema.IkincilMetin };
 
             lblDeger.Text = "-";
-            lblDeger.Location = new Point(20, 12);
-            lblDeger.Appearance.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
-            lblDeger.Appearance.ForeColor = renk;
+            lblDeger.AutoSize = true;
+            lblDeger.Dock = DockStyle.Top;
+            lblDeger.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
+            lblDeger.ForeColor = Tema.Metin;
 
-            var lblBaslik = new LabelControl { Text = baslik, Location = new Point(22, 64) };
-            lblBaslik.Appearance.ForeColor = Color.DimGray;
+            lblNot.AutoSize = true;
+            lblNot.Dock = DockStyle.Top;
+            lblNot.Font = new Font("Segoe UI", 9F);
+            lblNot.ForeColor = Tema.IkincilMetin;
 
-            kutu.Controls.Add(lblDeger);
-            kutu.Controls.Add(lblBaslik);
-            kutu.Controls.Add(serit);
-            return kutu;
+            // Dock = Top'ta sondan eklenen en üste yerleşir: önce not, sonra değer, en son başlık
+            kart.Controls.Add(lblNot);
+            kart.Controls.Add(lblDeger);
+            kart.Controls.Add(lblBaslik);
+            return kart;
         }
 
-        /// <summary>Başlıklı çerçeve (GroupControl) içine bir grafik ya da tablo yerleştirir.</summary>
-        private static Control Cerceve(string baslik, Control icerik)
+        private Control OrtaSatir()
         {
-            var cerceve = new GroupControl { Text = baslik, Dock = DockStyle.Fill, Margin = new Padding(6) };
+            var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(0, 4, 0, 16), BackColor = Tema.Zemin };
+            satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+            satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+
+            GrafigiHazirla();
+            var sol = Bolum(lblMerkezBaslik, "Merkezlere göre bilet satışı", grafikMerkez);
+            sol.Margin = new Padding(0, 0, 16, 0);
+
+            dolulukListesi.Dock = DockStyle.Fill;
+            dolulukListesi.ColumnCount = 1;
+            dolulukListesi.AutoScroll = true;
+            dolulukListesi.BackColor = Tema.Kart;
+            var sag = Bolum(new Label(), "Kontenjanı dolmak üzere", dolulukListesi);
+            sag.Margin = new Padding(0);
+
+            satir.Controls.Add(sol, 0, 0);
+            satir.Controls.Add(sag, 1, 0);
+            return satir;
+        }
+
+        /// <summary>Beyaz, ince çerçeveli kutu (taslaktaki kart / bölüm görünümü).</summary>
+        private static Panel CerceveliPanel()
+        {
+            var panel = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Kart };
+            panel.Paint += (gonderen, e) =>
+            {
+                using var kalem = new Pen(Tema.Cerceve);
+                e.Graphics.DrawRectangle(kalem, 0, 0, panel.Width - 1, panel.Height - 1);
+            };
+            panel.Resize += (gonderen, e) => panel.Invalidate();
+            return panel;
+        }
+
+        /// <summary>Başlıklı bölüm: üstte kalın başlık, altında içerik.</summary>
+        private static Control Bolum(Label lblBaslik, string baslik, Control icerik)
+        {
+            var bolum = CerceveliPanel();
+            bolum.Padding = new Padding(18, 14, 18, 14);
+
+            lblBaslik.Text = baslik;
+            lblBaslik.Dock = DockStyle.Top;
+            lblBaslik.Height = 34;
+            lblBaslik.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            lblBaslik.ForeColor = Tema.Metin;
+
             icerik.Dock = DockStyle.Fill;
-            cerceve.Controls.Add(icerik);
-            return cerceve;
+            bolum.Controls.Add(icerik);
+            bolum.Controls.Add(lblBaslik);
+            return bolum;
         }
 
-        private static void GrafikTemel(ChartControl grafik)
+        /// <summary>Yatay çubuk grafik: her merkezin bu ayki bilet satışı, taslaktaki yeşil renkte.</summary>
+        private void GrafigiHazirla()
         {
-            grafik.BorderOptions.Visibility = DefaultBoolean.False;
-            grafik.Legend.Visibility = DefaultBoolean.False;
-        }
+            grafikMerkez.BorderOptions.Visibility = DefaultBoolean.False;
+            grafikMerkez.Legend.Visibility = DefaultBoolean.False;
+            grafikMerkez.BackColor = Tema.Kart;
+            grafikMerkez.CrosshairEnabled = DefaultBoolean.False;      // fare üstündeyken çizgi ve kutu çıkmasın
+            grafikMerkez.ToolTipEnabled = DefaultBoolean.False;
 
-        /// <summary>Çubuk grafik: her gün kaç bilet satıldı. X ekseni gün, Y ekseni adet.</summary>
-        private void GunlukGrafigiHazirla()
-        {
-            GrafikTemel(grafikGunluk);
-            seriGunluk.ArgumentDataMember = nameof(GunlukSatis.GunMetni);
-            seriGunluk.ValueDataMembers.AddRange(nameof(GunlukSatis.Adet));
-            seriGunluk.ArgumentScaleType = ScaleType.Qualitative;      // günler metin olarak, sırayla
-            seriGunluk.LabelsVisibility = DefaultBoolean.True;          // çubukların üstünde sayı
-            seriGunluk.ToolTipPointPattern = "{A}: {V} bilet";
-            grafikGunluk.Series.Add(seriGunluk);
-            grafikGunluk.ToolTipEnabled = DefaultBoolean.True;
-        }
-
-        /// <summary>Halka (doughnut) grafik: Tam / Öğrenci / Müzekart oranları.</summary>
-        private void TurGrafigiHazirla()
-        {
-            GrafikTemel(grafikTur);
-            grafikTur.Legend.Visibility = DefaultBoolean.True;
-            seriTur.ArgumentDataMember = nameof(KategoriDegeri.Ad);
-            seriTur.ValueDataMembers.AddRange(nameof(KategoriDegeri.Deger));
-            seriTur.LabelsVisibility = DefaultBoolean.True;
-            seriTur.Label.TextPattern = "{A}: {V} ({VP:P0})";            // "Öğrenci: 46 (%40)"
-            seriTur.LegendTextPattern = "{A}";
-            grafikTur.Series.Add(seriTur);
-        }
-
-        /// <summary>Yatay çubuk grafik: her merkezin cirosu.</summary>
-        private void MerkezGrafigiHazirla()
-        {
-            GrafikTemel(grafikMerkez);
             seriMerkez.ArgumentDataMember = nameof(KategoriDegeri.Ad);
             seriMerkez.ValueDataMembers.AddRange(nameof(KategoriDegeri.Deger));
             seriMerkez.ArgumentScaleType = ScaleType.Qualitative;
             seriMerkez.LabelsVisibility = DefaultBoolean.True;
-            seriMerkez.Label.TextPattern = "{V:N0} ₺";
+            seriMerkez.Label.TextPattern = "{V:N0}";
+            seriMerkez.Label.TextColor = Tema.Metin;
+            seriMerkez.Label.BackColor = Color.Transparent;
+            seriMerkez.Label.Border.Visibility = DefaultBoolean.False;
+            if (seriMerkez.Label is BarSeriesLabel etiket)
+                etiket.Position = BarSeriesLabelPosition.Top;           // sayı çubuğun ucunda dursun
+            if (seriMerkez.View is BarSeriesView cubuk)
+            {
+                cubuk.Color = Tema.Vurgu;
+                cubuk.BarWidth = 0.75;
+            }
             grafikMerkez.Series.Add(seriMerkez);
 
-            // Diyagram, seri eklendikten sonra oluşur; Rotated = true çubukları yatay yapar
+            // Diyagram, seri eklendikten sonra oluşur. Rotated = true -> yatay çubuk.
             if (grafikMerkez.Diagram is XYDiagram diyagram)
+            {
                 diyagram.Rotated = true;
+                diyagram.DefaultPane.BackColor = Tema.Kart;
+                diyagram.AxisY.Visibility = DefaultBoolean.False;          // sayılar çubuk ucunda yazıyor
+                diyagram.AxisY.GridLines.Visible = false;
+                diyagram.AxisX.Color = Tema.Cerceve;
+                diyagram.AxisX.Label.TextColor = Tema.Metin;
+                diyagram.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;   // hiçbir merkez adı gizlenmesin
+            }
         }
 
-        /// <summary>Yaklaşan etkinlikler: doluluk yüzdesi ilerleme çubuğu (progress bar) olarak.</summary>
-        private void TabloyuHazirla()
+        private Control Tablo()
         {
             tablo.MainView = gorunum;
             tablo.ViewCollection.Add(gorunum);
@@ -217,21 +261,17 @@ namespace SanatMerkezi.UI.Formlar
             gorunum.OptionsBehavior.AutoPopulateColumns = false;
             gorunum.OptionsView.ShowGroupPanel = false;
             gorunum.OptionsView.ShowIndicator = false;
+            gorunum.OptionsView.ShowVerticalLines = DefaultBoolean.False;
             gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
             gorunum.OptionsDetail.EnableMasterViewMode = false;
+            gorunum.RowHeight = 30;
 
-            var tarih = gorunum.Columns.AddVisible("Tarih", "Tarih");
-            tarih.DisplayFormat.FormatType = FormatType.DateTime;
-            tarih.DisplayFormat.FormatString = "dd.MM ddd HH:mm";
-            tarih.Width = 100;
-            gorunum.Columns.AddVisible("Ad", "Etkinlik").Width = 200;
-            gorunum.Columns.AddVisible("Merkez", "Merkez").Width = 130;
-
-            var cubuk = new RepositoryItemProgressBar { ShowTitle = true, PercentView = true, Minimum = 0, Maximum = 100 };
-            tablo.RepositoryItems.Add(cubuk);
-            var doluluk = gorunum.Columns.AddVisible("Doluluk", "Doluluk");
-            doluluk.ColumnEdit = cubuk;
-            doluluk.Width = 120;
+            gorunum.Columns.AddVisible(nameof(GunlukEtkinlik.Saat), "Saat").Width = 70;
+            gorunum.Columns.AddVisible(nameof(GunlukEtkinlik.Etkinlik), "Etkinlik").Width = 260;
+            gorunum.Columns.AddVisible(nameof(GunlukEtkinlik.Tur), "Tür").Width = 110;
+            gorunum.Columns.AddVisible(nameof(GunlukEtkinlik.Merkez), "Merkez").Width = 170;
+            gorunum.Columns.AddVisible(nameof(GunlukEtkinlik.Doluluk), "Doluluk").Width = 90;
+            return tablo;
         }
 
         // ===================================================================
@@ -251,25 +291,38 @@ namespace SanatMerkezi.UI.Formlar
                 Cursor = Cursors.WaitCursor;
                 PanelOzeti ozet = _servis.Hazirla();
 
-                lblMerkez.Text = ozet.MerkezSayisi.ToString();
-                lblEser.Text = ozet.EserSayisi.ToString();
-                lblSergi.Text = ozet.AcikSergiSayisi.ToString();
-                lblEtkinlik.Text = ozet.YaklasanEtkinlikSayisi.ToString();
-                lblBilet.Text = ozet.SonDonemBilet.ToString();
-                lblCiro.Text = $"{ozet.SonDonemCiro:N0} ₺";
+                // Karşılama: saate göre selam
+                int saat = DateTime.Now.Hour;
+                string selam = saat < 12 ? "Günaydın" : saat < 18 ? "İyi günler" : "İyi akşamlar";
+                lblSelam.Text = $"{selam}, {Oturum.AktifPersonel?.AdSoyad}";
+                lblAltBaslik.Text = $"{DateTime.Today:d MMMM yyyy dddd} · {ozet.MerkezSayisi} merkez";
 
-                seriGunluk.DataSource = ozet.GunlukSatislar;
-                seriTur.DataSource = ozet.BiletTurleri;
-                seriMerkez.DataSource = ozet.MerkezCirolari;
+                // Kartlar
+                lblBugunDeger.Text = ozet.BugunSatilanBilet.ToString("N0");
+                int fark = ozet.BugunSatilanBilet - ozet.DunSatilanBilet;
+                lblBugunNot.Text = fark == 0 ? "Dünle aynı" : $"Dünden {(fark > 0 ? "+" : "")}{fark}";
+                lblBugunNot.ForeColor = fark > 0 ? Tema.Vurgu : Tema.IkincilMetin;
 
-                // Tabloda göstermek için sade bir liste (anonim tür): doluluk yüzde olarak
-                tablo.DataSource = ozet.YaklasanEtkinlikler.Select(e => new
-                {
-                    e.Tarih,
-                    e.Ad,
-                    Merkez = e.Merkez?.Ad ?? "",
-                    Doluluk = e.Kontenjan == 0 ? 0 : Math.Min(100, e.SatilanBilet * 100 / e.Kontenjan)
-                }).ToList();
+                lblSergiDeger.Text = ozet.AcikSergi.ToString();
+                lblSergiNot.Text = ozet.BuAyBitenSergi > 0 ? $"{ozet.BuAyBitenSergi} tanesi bu ay bitiyor" : "Bu ay biten sergi yok";
+
+                lblHaftaDeger.Text = ozet.BuHaftaEtkinlik.ToString();
+                lblHaftaNot.Text = ozet.BuHaftaEtkinlik > 0 ? ozet.BuHaftaTurleri : "Bu hafta etkinlik yok";
+
+                lblAyDeger.Text = ozet.BuAyBilet.ToString("N0");
+                lblAyNot.Text = $"Ciro: {ozet.BuAyCiro:N0} ₺";
+                lblAyNot.ForeColor = Tema.Vurgu;
+
+                // Merkezlere göre bilet satışı
+                lblMerkezBaslik.Text = $"Merkezlere göre bilet satışı · {ozet.AyAdi}";
+                seriMerkez.DataSource = ozet.MerkezSatislari;
+
+                // Kontenjanı dolmak üzere
+                DolulukListesiniDoldur(ozet.DolmakUzere);
+
+                // Bugünkü etkinlikler
+                lblGunBaslik.Text = ozet.EtkinlikGunuBasligi;
+                tablo.DataSource = ozet.GununEtkinlikleri;
             }
             catch (Exception ex)
             {
@@ -279,6 +332,51 @@ namespace SanatMerkezi.UI.Formlar
             {
                 Cursor = Cursors.Default;
             }
+        }
+
+        /// <summary>
+        /// Her satır: etkinlik adı, sağda "satılan/kontenjan", altında renkli çubuk.
+        /// Renk doluluğa göre: %100 kiremit (dolu), %75 ve üstü hardal (dolmak üzere), altı yeşil.
+        /// </summary>
+        private void DolulukListesiniDoldur(List<DolulukSatiri> satirlar)
+        {
+            dolulukListesi.SuspendLayout();
+            dolulukListesi.Controls.Clear();
+            dolulukListesi.RowStyles.Clear();
+            dolulukListesi.RowCount = satirlar.Count + 1;
+
+            for (int i = 0; i < satirlar.Count; i++)
+            {
+                dolulukListesi.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+                dolulukListesi.Controls.Add(DolulukSatiriOlustur(satirlar[i]), 0, i);
+            }
+            dolulukListesi.RowStyles.Add(new RowStyle(SizeType.Percent, 100));     // altta boşluk
+            dolulukListesi.ResumeLayout();
+        }
+
+        private static Control DolulukSatiriOlustur(DolulukSatiri d)
+        {
+            Color renk = d.Yuzde >= 100 ? Tema.Kiremit : d.Yuzde >= 75 ? Tema.Hardal : Tema.Vurgu;
+
+            var satir = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Kart, Margin = new Padding(0) };
+
+            var lblAd = new Label { Text = d.Ad, AutoSize = false, Location = new Point(0, 4), Height = 20, Font = new Font("Segoe UI", 9.5F), ForeColor = Tema.Metin, AutoEllipsis = true };
+            var lblMetin = new Label { Text = d.Metin, AutoSize = true, Font = new Font("Segoe UI", 9.5F, FontStyle.Bold), ForeColor = Tema.Metin };
+            var iz = new Panel { Location = new Point(0, 28), Height = 8, BackColor = Tema.ZeminKoyu };
+            var dolu = new Panel { Location = new Point(0, 0), Height = 8, BackColor = renk };
+            iz.Controls.Add(dolu);
+
+            // Genişlikler satırın genişliğine göre her boyut değişiminde yeniden hesaplanır
+            satir.Resize += (gonderen, e) =>
+            {
+                lblMetin.Location = new Point(satir.Width - lblMetin.Width, 4);
+                lblAd.Width = Math.Max(0, satir.Width - lblMetin.Width - 8);
+                iz.Width = satir.Width;
+                dolu.Width = satir.Width * d.Yuzde / 100;
+            };
+
+            satir.Controls.AddRange(new Control[] { lblAd, lblMetin, iz });
+            return satir;
         }
     }
 }
