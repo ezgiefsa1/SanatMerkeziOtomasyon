@@ -47,6 +47,38 @@ namespace SanatMerkezi.Business.Servisler
             else if (eser.Yil.HasValue && sanatci.DogumYili.HasValue && eser.Yil < sanatci.DogumYili)
                 hatalar.Add($"Eser yılı ({eser.Yil}), sanatçının doğum yılından ({sanatci.DogumYili}) önce olamaz.");
         }
+
+        /// <summary>
+        /// Koleksiyon ekranı için: eserler sanatçısı, sergileri ve sergilerin merkezleriyle birlikte.
+        /// Include + ThenInclude: ilişkinin ilişkisini (Eser -> Sergi -> Merkez) tek sorguda getirir.
+        /// Merkez filtresi ve detay panelindeki "Sergide" bilgisi bunu kullanıyor.
+        /// </summary>
+        public List<Eser> KoleksiyonListesi()
+            => ContextIleCalistir(c => c.Eserler.AsNoTracking()
+                .Include(e => e.Sanatci)
+                .Include(e => e.Sergiler).ThenInclude(s => s.Merkez)
+                .OrderBy(e => e.Ad)
+                .ToList());
+
+        /// <summary>
+        /// Sadece açıklama (sergi metni) alanını kaydeder. Detay panelindeki "Açıklamaya Kaydet" düğmesi için.
+        /// Eserin tamamını güncellemek yerine veritabanından taze kaydı alıp tek alanı değiştiriyoruz;
+        /// böylece görsel, sergiler gibi diğer alanlara dokunulmaz.
+        /// </summary>
+        public void AciklamaKaydet(int eserId, string? metin)
+        {
+            var hatalar = new List<string>();
+            UzunlukKontrol(metin, "Açıklama", 4000, hatalar);
+            if (hatalar.Count > 0)
+                throw new DogrulamaException(hatalar);
+
+            ContextIleCalistir(c =>
+            {
+                Eser eser = c.Eserler.Find(eserId) ?? throw new KayitBulunamadiException(KayitTuruAdi, eserId);
+                eser.Aciklama = metin?.Trim();
+                return c.SaveChanges();
+            });
+        }
     }
 
     /// <summary>
