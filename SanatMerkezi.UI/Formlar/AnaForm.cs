@@ -1,6 +1,7 @@
 using DevExpress.Images;
 using DevExpress.Utils;
 using DevExpress.XtraBars;
+using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraTabbedMdi;
 using SanatMerkezi.Business.Servisler;
@@ -20,12 +21,18 @@ namespace SanatMerkezi.UI.Formlar
     /// XtraTabbedMdiManager: Açılan her ekran (Merkezler, Eserler...) ana pencerenin
     /// içinde ayrı bir SEKME olarak açılır. (MDI = Multiple Document Interface)
     /// RibbonStatusBar: Alttaki durum çubuğu (giriş yapan kullanıcı, veritabanı).
+    /// AccordionControl: Soldaki menü (tasarım taslağındaki gibi). Şeritle aynı ekranları açar;
+    ///   hangi sekme açıksa menüde o satır seçili görünür.
     /// </summary>
     public class AnaForm : RibbonForm
     {
         private readonly RibbonControl ribbon = new RibbonControl();
         private readonly RibbonStatusBar durumCubugu = new RibbonStatusBar();
         private readonly XtraTabbedMdiManager sekmeYoneticisi = new XtraTabbedMdiManager();
+        private readonly AccordionControl menu = new AccordionControl();
+
+        // Hangi form türü menüde hangi satıra karşılık geliyor (sekme değişince menüyü eşlemek için)
+        private readonly Dictionary<Type, AccordionControlElement> menuOgeleri = new();
 
         public AnaForm()
         {
@@ -79,12 +86,66 @@ namespace SanatMerkezi.UI.Formlar
             durumCubugu.ItemLinks.Add(Bilgi("Veritabanı: SQL Server LocalDB"));
             durumCubugu.ItemLinks.Add(Bilgi(DateTime.Today.ToString("d MMMM yyyy, dddd")));
 
+            // ---------------- SOL MENÜ ----------------
+            MenuyuOlustur();
+
+            // Yerleşim sırası: sondan eklenen önce yerleşir -> durum çubuğu (en alt, tam genişlik),
+            // şerit (en üst, tam genişlik), sonra menü (aradaki alanın solu). Kalan alan sekmelere kalır.
+            Controls.Add(menu);
             Controls.Add(ribbon);
             Controls.Add(durumCubugu);
             Ribbon = ribbon;
             StatusBar = durumCubugu;
 
             sekmeYoneticisi.MdiParent = this;
+            sekmeYoneticisi.SelectedPageChanged += (gonderen, e) => MenuyuEsle();
+        }
+
+        /// <summary>Taslaktaki sırayla sol menü. Her satır şeritteki düğmeyle aynı ekranı açar.</summary>
+        private void MenuyuOlustur()
+        {
+            menu.Dock = DockStyle.Left;
+            menu.Width = 230;
+            menu.AllowItemSelection = true;              // tıklanan satır seçili (vurgu renginde) kalsın
+            menu.Appearance.Item.Normal.Font = new Font("Segoe UI", 10.5F);
+            menu.Appearance.Item.Pressed.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+
+            var baslik = new AccordionControlElement(ElementStyle.Group) { Text = "MENÜ", Expanded = true };
+            baslik.Appearance.Normal.ForeColor = Tema.IkincilMetin;
+            menu.Elements.Add(baslik);
+
+            MenuOgesi<AnaPanelForm>(baslik, "Ana Panel", "business objects/bo_dashboard");
+            MenuOgesi<MerkezListeForm>(baslik, "Merkezler", "business objects/bo_department");
+            MenuOgesi<SergiListeForm>(baslik, "Sergiler", "icon builder/business_presentation");
+            MenuOgesi<EserListeForm>(baslik, "Eserler", "dashboards/images");
+            MenuOgesi<SanatciListeForm>(baslik, "Sanatçılar", "business objects/bo_employee");
+            MenuOgesi<EtkinlikListeForm>(baslik, "Etkinlikler", "scheduling/calendar");
+            MenuOgesi<GiseForm>(baslik, "Gişe / Bilet", "dashboards/currency");
+            MenuOgesi<ZiyaretciListeForm>(baslik, "Ziyaretçiler", "business objects/bo_contact");
+            MenuOgesi<SatisRaporuForm>(baslik, "Satış Raporu", "business objects/bo_report");
+            MenuOgesi<AiAsistanForm>(baslik, "AI Asistan", "icon builder/business_idea");
+        }
+
+        /// <summary>
+        /// GENERIC: Menüye "T formunu açan" bir satır ekler ve satırı T türüyle eşler.
+        /// Şerit düğmeleriyle aynı FormAc&lt;T&gt;() metodunu kullanıyor; kod tekrarı yok.
+        /// </summary>
+        private void MenuOgesi<T>(AccordionControlElement grup, string baslik, string svgSimge) where T : Form, new()
+        {
+            var oge = new AccordionControlElement(ElementStyle.Item) { Text = baslik };
+            oge.ImageOptions.SvgImage = ImageResourceCache.Default.GetSvgImage($"svgimages/{svgSimge}.svg".Replace(" ", "%20"));
+            oge.ImageOptions.SvgImageSize = new Size(20, 20);
+            oge.Click += (gonderen, e) => FormAc<T>();
+            grup.Elements.Add(oge);
+            menuOgeleri[typeof(T)] = oge;
+        }
+
+        /// <summary>Açık sekme değişince (şeritten açılsa bile) menüde o ekranın satırını seç.</summary>
+        private void MenuyuEsle()
+        {
+            Form? aktif = sekmeYoneticisi.SelectedPage?.MdiChild;
+            if (aktif != null && menuOgeleri.TryGetValue(aktif.GetType(), out AccordionControlElement? oge))
+                menu.SelectedElement = oge;
         }
 
         /// <summary>

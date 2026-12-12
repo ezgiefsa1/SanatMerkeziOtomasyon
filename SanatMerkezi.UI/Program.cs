@@ -30,8 +30,8 @@ namespace SanatMerkezi.UI
             Thread.CurrentThread.CurrentCulture = turkce;
             Thread.CurrentThread.CurrentUICulture = turkce;
 
-            // DevExpress teması: WXI (Windows 11 görünümü)
-            UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
+            // DevExpress teması: WXI (Windows 11 görünümü) + tasarım taslağının renk paleti (Yardimcilar/Tema.cs)
+            Tema.Uygula();
 
             // DevExpress'in kendi yazılarını (arama kutusu, Evet/Hayır düğmeleri...) Türkçeleştir
             TurkceYerellestirme.Etkinlestir();
