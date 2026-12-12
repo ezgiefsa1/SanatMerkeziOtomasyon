@@ -107,8 +107,14 @@ namespace SanatMerkezi.UI.Formlar
             menu.Dock = DockStyle.Left;
             menu.Width = 230;
             menu.AllowItemSelection = true;              // tıklanan satır seçili (vurgu renginde) kalsın
+            // Taslaktaki gibi: beyaz menü, seçili satırın zemini yeşil, yazısı beyaz ve kalın
+            menu.Appearance.AccordionControl.BackColor = Tema.Kart;
             menu.Appearance.Item.Normal.Font = new Font("Segoe UI", 10.5F);
+            menu.Appearance.Item.Normal.ForeColor = Tema.Metin;
+            menu.Appearance.Item.Hovered.BackColor = Tema.ZeminKoyu;
             menu.Appearance.Item.Pressed.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            menu.Appearance.Item.Pressed.BackColor = Tema.Vurgu;
+            menu.Appearance.Item.Pressed.ForeColor = Color.White;
 
             var baslik = new AccordionControlElement(ElementStyle.Group) { Text = "MENÜ", Expanded = true };
             baslik.Appearance.Normal.ForeColor = Tema.IkincilMetin;
