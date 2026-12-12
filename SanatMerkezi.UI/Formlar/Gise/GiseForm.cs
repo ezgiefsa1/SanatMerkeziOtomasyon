@@ -538,8 +538,9 @@ namespace SanatMerkezi.UI.Formlar.Gise
         /// <summary>
         /// Başka bir ekrandan (AI Asistan) gelindiğinde etkinliği ve ziyaretçiyi hazır seçer.
         /// Görevliye sadece adedi kontrol edip "Bileti Kes"e basmak kalır.
+        /// Sohbetten gelindiğinde ziyaretçi belli değildir (null); o zaman sadece etkinlik seçilir.
         /// </summary>
-        public void Hazirla(int etkinlikId, int ziyaretciId)
+        public void Hazirla(int etkinlikId, int? ziyaretciId = null)
         {
             try
             {
@@ -547,7 +548,8 @@ namespace SanatMerkezi.UI.Formlar.Gise
                 _haftaBasi = EtkinlikServisi.HaftaninPazartesisi(etkinlik.Tarih);
                 _seciliEtkinlik = new Etkinlik { Id = etkinlikId };      // Yenile() bu Id'yi haftanın listesinden seçer
                 Yenile();
-                slkZiyaretci.EditValue = ziyaretciId;     // tür de ZiyaretciSecildi() ile otomatik seçilir
+                if (ziyaretciId.HasValue)
+                    slkZiyaretci.EditValue = ziyaretciId.Value;     // tür de ZiyaretciSecildi() ile otomatik seçilir
             }
             catch (Exception ex)
             {
