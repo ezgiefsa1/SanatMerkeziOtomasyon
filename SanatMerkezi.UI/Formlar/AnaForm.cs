@@ -88,6 +88,7 @@ namespace SanatMerkezi.UI.Formlar
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
             grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => FormAc<AiAsistanForm>()));
+            grpYapayZeka.ItemLinks.Add(Dugme("Ziyaretçiye Öneri", "business objects/bo_contact", () => FormAc<ZiyaretciOneriForm>()));
             grpYapayZeka.ItemLinks.Add(Dugme("Sergi Metni Üret", "dashboards/images", () => FormAc<EserListeForm>()));
             sayfaYapayZeka.Groups.Add(grpYapayZeka);
 
@@ -218,7 +219,7 @@ namespace SanatMerkezi.UI.Formlar
             {
                 grpKayitIpucu.Visible = true;
                 // İşlem vermeyen ekranlarda ilgili sekmeye geç
-                ribbon.SelectedPage = aktif is AiAsistanForm ? sayfaYapayZeka : sayfaGiris;
+                ribbon.SelectedPage = sayfaGiris;
             }
         }
 

@@ -1,61 +1,77 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using SanatMerkezi.Business.Istisnalar;
 using SanatMerkezi.Business.YapayZeka;
-using SanatMerkezi.Business.Servisler;
-using SanatMerkezi.Entities.Biletler;
-using SanatMerkezi.Entities.Kisiler;
+using SanatMerkezi.Entities;
 using SanatMerkezi.UI.Formlar.Gise;
+using SanatMerkezi.UI.Formlar.Kayitlar;
+using SanatMerkezi.UI.Temel;
 using SanatMerkezi.UI.Yardimcilar;
 
 namespace SanatMerkezi.UI.Formlar.Asistan
 {
     /// <summary>
-    /// AI ASİSTAN - KİŞİYE ÖZEL ETKİNLİK ÖNERİSİ
+    /// AI ASİSTAN — SOHBET EKRANI (taslaktaki "Yapay Zeka Asistanı")
     ///
-    ///  ┌───────────────────────────────────────────────────────────────┐
-    ///  │ Ziyaretçi: [ arama kutusu ]   [ Yapay zekaya sor ]              │
-    ///  ├──────────────────────┬────────────────────────────────────────┤
-    ///  │ Ziyaretçi profili    │ Yapay zekanın önerileri (tablo)        │
-    ///  │ Daha önce katıldığı  │  #, tarih, etkinlik, fiyat, NEDEN      │
-    ///  │ etkinlikler (tablo)  ├────────────────────────────────────────┤
-    ///  │                      │ Genel yorum   [Seçili etkinliğe bilet] │
-    ///  └──────────────────────┴────────────────────────────────────────┘
+    ///  ┌─────────────────────────────────────────┬──────────────────────────────┐
+    ///  │ Sohbet                                  │ Doğal dille arama            │
+    ///  │   (kullanıcı balonu sağda)              │  [ cümle ]  [Ara]            │
+    ///  │ (asistan balonu solda) [Gişede aç]      │  filtre çipleri              │
+    ///  │   Yanıt hazırlanıyor…                   │  Eser | Sanatçı | Yıl        │
+    ///  │ (çipler) Bu ay biten sergiler ...       ├──────────────────────────────┤
+    ///  │ [ Asistana bir şey sor… ]   [Gönder]    │ Arka planda ne oluyor?       │
+    ///  └─────────────────────────────────────────┴──────────────────────────────┘
     ///
-    /// Asıl iş EtkinlikOneriServisi'nde (Business). Bu form sadece seçimi alır,
-    /// servisi await ile çağırır ve sonucu gösterir.
+    /// Asıl iş Business katmanında: SohbetServisi (soru + veritabanı bilgisi -> yanıt) ve
+    /// DogalDilAramaServisi (cümle -> filtre -> LINQ). Bu form sadece gösterir ve await ile bekler.
+    /// İki servis de aynı IYapayZekaServisi nesnesini kullanır (bağımlılık enjeksiyonu).
     /// </summary>
-    public class AiAsistanForm : XtraForm
+    public class AiAsistanForm : XtraForm, IEkranIslemleri
     {
-        private readonly ZiyaretciServisi _ziyaretciServisi = new ZiyaretciServisi();
-        private readonly EtkinlikOneriServisi _oneriServisi = new EtkinlikOneriServisi();
+        private const int Bosluk = 18;
 
-        // Üst
-        private readonly SearchLookUpEdit slkZiyaretci = new SearchLookUpEdit();
-        private readonly SimpleButton btnSor = new SimpleButton();
-        private readonly LabelControl lblSaglayici = new LabelControl();
+        private readonly IYapayZekaServisi _yapayZeka;
+        private readonly SohbetServisi _sohbet;
+        private readonly DogalDilAramaServisi _arama;
 
-        // Sol
-        private readonly LabelControl lblProfil = new LabelControl();
-        private readonly GridControl tabloGecmis = new GridControl();
-        private readonly GridView gorunumGecmis = new GridView();
+        // Sohbet
+        private readonly Panel sohbetAlani = new Panel();
+        private readonly List<Control> _mesajlar = new();
+        private readonly LabelControl lblHazirlaniyor = new LabelControl();
+        private readonly System.Windows.Forms.Timer zamanlayici = new System.Windows.Forms.Timer { Interval = 450 };
+        private readonly FlowLayoutPanel cipler = new FlowLayoutPanel();
+        private readonly TextEdit txtSoru = new TextEdit();
+        private readonly SimpleButton btnGonder = new SimpleButton();
 
-        // Orta
-        private readonly GridControl tabloOneri = new GridControl();
-        private readonly GridView gorunumOneri = new GridView();
-        private readonly LabelControl lblYorum = new LabelControl();
-        private readonly SimpleButton btnBiletKes = new SimpleButton();
+        // Doğal dille arama
+        private readonly TextEdit txtArama = new TextEdit();
+        private readonly SimpleButton btnAra = new SimpleButton();
+        private readonly Label lblFiltreBasligi = new Label();
+        private readonly FlowLayoutPanel filtreCipleri = new FlowLayoutPanel();
+        private readonly GridControl tabloSonuc = new GridControl();
+        private readonly GridView gorunumSonuc = new GridView();
 
         public AiAsistanForm()
         {
             Text = "AI Asistan";
+
+            _yapayZeka = new GeminiServisi();
+            _sohbet = new SohbetServisi(_yapayZeka);
+            _arama = new DogalDilAramaServisi(_yapayZeka);
+
             ArayuzuOlustur();
+            KarsilamaMesaji();
+
+            Islemler = new List<EkranIslemi>
+            {
+                new("Yeni Sohbet", "Refresh", YeniSohbet, "Sohbet")
+            };
         }
 
-        private Ziyaretci? SeciliZiyaretci => slkZiyaretci.GetSelectedDataRow() as Ziyaretci;
+        public IReadOnlyList<EkranIslemi> Islemler { get; }
 
-        private EtkinlikOnerisi? SeciliOneri => gorunumOneri.GetFocusedRow() as EtkinlikOnerisi;
+        public string SeritSekmesi => "Yapay Zeka";
 
         // ===================================================================
         //  ARAYÜZ
@@ -63,250 +79,465 @@ namespace SanatMerkezi.UI.Formlar.Asistan
 
         private void ArayuzuOlustur()
         {
-            // ---------- Üst şerit ----------
-            var ust = new PanelControl { Dock = DockStyle.Top, Height = 64 };
+            BackColor = Tema.Zemin;
 
-            var lblZiyaretci = new LabelControl { Text = "Ziyaretçi", Location = new Point(16, 22) };
-            lblZiyaretci.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            var govde = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(24, 16, 24, 16), BackColor = Tema.Zemin };
+            govde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));      // taslakta 3 : 2
+            govde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+            govde.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            govde.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            slkZiyaretci.Location = new Point(96, 18);
-            slkZiyaretci.Width = 340;
-            slkZiyaretci.Properties.DisplayMember = "AdSoyad";
-            slkZiyaretci.Properties.ValueMember = "Id";
-            slkZiyaretci.Properties.NullText = "Ziyaretçi arayın / seçin";
-            slkZiyaretci.Properties.View.OptionsBehavior.AutoPopulateColumns = false;
-            slkZiyaretci.Properties.View.Columns.AddVisible(nameof(Ziyaretci.AdSoyad), "Ad Soyad");
-            slkZiyaretci.Properties.View.Columns.AddVisible(nameof(Ziyaretci.OgrenciMi), "Öğrenci");
-            slkZiyaretci.Properties.View.Columns.AddVisible(nameof(Ziyaretci.MuzeKartVarMi), "Müzekart");
-            slkZiyaretci.Properties.View.Columns.AddVisible(nameof(Ziyaretci.BiletSayisi), "Bilet");
-            slkZiyaretci.EditValueChanged += (gonderen, e) => ZiyaretciSecildi();
+            var baslik = new Panel { Dock = DockStyle.Fill, Height = 64, BackColor = Tema.Zemin, Margin = new Padding(0, 0, 0, 8) };
+            baslik.Controls.Add(new Label { Text = "Yapay Zeka Asistanı", AutoSize = true, Location = new Point(0, 0), Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = Tema.Metin });
+            baslik.Controls.Add(new Label { Text = "Veritabanındaki etkinlik ve sergileri bilerek soruları yanıtlar, ziyaretçiye öneri üretir.", AutoSize = true, Location = new Point(2, 36), Font = new Font("Segoe UI", 10F), ForeColor = Tema.IkincilMetin });
+            govde.Controls.Add(baslik, 0, 0);
+            govde.SetColumnSpan(baslik, 2);
 
-            btnSor.Text = "Yapay zekaya sor";
-            btnSor.Location = new Point(452, 12);
-            btnSor.Size = new Size(210, 40);
-            btnSor.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnSor.ImageOptions.SvgImage = DevExpress.Images.ImageResourceCache.Default
-                .GetSvgImage("svgimages/icon%20builder/business_idea.svg");
-            btnSor.ImageOptions.SvgImageSize = new Size(20, 20);
-            btnSor.Enabled = false;
-            btnSor.Click += async (gonderen, e) => await OneriAl();
+            govde.Controls.Add(SohbetBolumu(), 0, 1);
 
-            lblSaglayici.Location = new Point(680, 16);
-            lblSaglayici.AutoSizeMode = LabelAutoSizeMode.Vertical;
-            lblSaglayici.Width = 460;
-            lblSaglayici.Appearance.ForeColor = Color.DimGray;
-            lblSaglayici.Text = $"Model: {_oneriServisi.SaglayiciAdi}\n" +
-                                "Yapay zekaya ziyaretçinin adı ve iletişim bilgileri gönderilmez.";
+            var sag = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = new Padding(10, 0, 0, 0), BackColor = Tema.Zemin };
+            sag.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            sag.RowStyles.Add(new RowStyle(SizeType.Absolute, 205));
+            sag.Controls.Add(AramaBolumu(), 0, 0);
+            sag.Controls.Add(ArkaPlanKutusu(), 0, 1);
+            govde.Controls.Add(sag, 1, 1);
 
-            ust.Controls.AddRange(new Control[] { lblZiyaretci, slkZiyaretci, btnSor, lblSaglayici });
+            Controls.Add(govde);
+        }
 
-            // ---------- Sol: ziyaretçi profili + geçmiş ----------
-            var sol = new GroupControl { Text = "Ziyaretçi", Dock = DockStyle.Left, Width = 380 };
-
-            lblProfil.Dock = DockStyle.Top;
-            lblProfil.AutoSizeMode = LabelAutoSizeMode.Vertical;
-            lblProfil.Padding = new Padding(8);
-            lblProfil.Appearance.Font = new Font("Segoe UI", 10F);
-            lblProfil.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-
-            var lblGecmis = new LabelControl
+        /// <summary>Beyaz, ince çerçeveli kutu (taslaktaki kartlar).</summary>
+        private static Panel Kutu(Padding icBosluk, Padding disBosluk)
+        {
+            var kutu = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Kart, Padding = icBosluk, Margin = disBosluk };
+            kutu.Paint += (gonderen, e) =>
             {
-                Text = "Daha önce bilet aldığı etkinlikler",
-                Dock = DockStyle.Top,
-                Padding = new Padding(8, 4, 0, 4)
+                using var kalem = new Pen(Tema.Cerceve);
+                e.Graphics.DrawRectangle(kalem, 0, 0, kutu.Width - 1, kutu.Height - 1);
             };
-            lblGecmis.Appearance.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-
-            Tablo(tabloGecmis, gorunumGecmis);
-            TarihSutunu(gorunumGecmis, "Etkinlik.Tarih", "Tarih", "dd.MM.yyyy");
-            gorunumGecmis.Columns.AddVisible("Etkinlik.Ad", "Etkinlik");
-            gorunumGecmis.Columns.AddVisible("Etkinlik.TurMetni", "Tür");
-
-            // Dock sırası: önce Fill, sonra üsttekiler (sondan eklenen en üste yerleşir)
-            sol.Controls.Add(tabloGecmis);
-            sol.Controls.Add(lblGecmis);
-            sol.Controls.Add(lblProfil);
-
-            // ---------- Orta: öneriler ----------
-            var orta = new GroupControl { Text = "Yapay zekanın önerileri", Dock = DockStyle.Fill };
-
-            Tablo(tabloOneri, gorunumOneri);
-            var sira = gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.Sira), "#");
-            sira.Width = 30;
-            TarihSutunu(gorunumOneri, nameof(EtkinlikOnerisi.Tarih), "Tarih", "dd.MM ddd HH:mm").Width = 110;
-            gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.EtkinlikAdi), "Etkinlik").Width = 200;
-            gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.Tur), "Tür").Width = 90;
-            gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.MerkezAdi), "Merkez").Width = 140;
-            var fiyat = gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.ZiyaretciFiyati), "Fiyat");
-            fiyat.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
-            fiyat.DisplayFormat.FormatString = "N2";
-            fiyat.Width = 70;
-            gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.BiletTuruMetni), "Bilet").Width = 70;
-            gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.KalanYer), "Kalan").Width = 50;
-
-            // "Neden" sütunu uzun metin: satır içinde alt satıra kaysın, satır yüksekliği metne göre artsın
-            var neden = gorunumOneri.Columns.AddVisible(nameof(EtkinlikOnerisi.Neden), "Neden bu etkinlik?");
-            var cokSatirli = new RepositoryItemMemoEdit { WordWrap = true };
-            tabloOneri.RepositoryItems.Add(cokSatirli);
-            neden.ColumnEdit = cokSatirli;
-            neden.Width = 380;
-            gorunumOneri.OptionsView.RowAutoHeight = true;
-            gorunumOneri.OptionsView.ColumnAutoWidth = true;
-            gorunumOneri.FocusedRowChanged += (gonderen, e) => btnBiletKes.Enabled = SeciliOneri != null;
-
-            var alt = new PanelControl { Dock = DockStyle.Bottom, Height = 96 };
-
-            lblYorum.Dock = DockStyle.Fill;
-            lblYorum.AutoSizeMode = LabelAutoSizeMode.None;
-            lblYorum.Padding = new Padding(10);
-            lblYorum.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Italic);
-            lblYorum.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-            lblYorum.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
-
-            btnBiletKes.Text = "Seçili etkinliğe bilet kes →";
-            btnBiletKes.Dock = DockStyle.Right;
-            btnBiletKes.Width = 230;
-            btnBiletKes.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnBiletKes.Enabled = false;
-            btnBiletKes.Click += (gonderen, e) => GiseyeGit();
-
-            alt.Controls.Add(lblYorum);
-            alt.Controls.Add(btnBiletKes);
-
-            orta.Controls.Add(tabloOneri);
-            orta.Controls.Add(alt);
-
-            // Form: önce dolgu, sonra sol, sonra üst
-            Controls.Add(orta);
-            Controls.Add(sol);
-            Controls.Add(ust);
-
-            BosDurum();
+            kutu.Resize += (gonderen, e) => kutu.Invalidate();
+            return kutu;
         }
 
-        private static void Tablo(GridControl tablo, GridView gorunum)
+        /// <summary>Bölüm başlığı: solda kalın başlık, sağda küçük bir teknik etiket (çip).</summary>
+        private static Panel BolumBasligi(string baslik, string etiket, bool altCizgi)
         {
-            tablo.Dock = DockStyle.Fill;
-            tablo.MainView = gorunum;
-            tablo.ViewCollection.Add(gorunum);
-            gorunum.GridControl = tablo;
-            gorunum.OptionsBehavior.Editable = false;
-            gorunum.OptionsBehavior.AutoPopulateColumns = false;
-            gorunum.OptionsView.ShowGroupPanel = false;
-            gorunum.OptionsDetail.EnableMasterViewMode = false;
-            gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
+            var panel = new Panel { Dock = DockStyle.Top, Height = altCizgi ? 56 : 44, BackColor = Tema.Kart };
+            var lbl = new Label { Text = baslik, AutoSize = true, Font = new Font("Segoe UI", 12F, FontStyle.Bold), ForeColor = Tema.Metin, Location = new Point(altCizgi ? Bosluk : 0, altCizgi ? 16 : 4) };
+            var cip = new Cip(etiket, tiklanabilir: false) { Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            panel.Controls.Add(lbl);
+            panel.Controls.Add(cip);
+            panel.Resize += (gonderen, e) => cip.Location = new Point(panel.Width - cip.Width - (altCizgi ? Bosluk : 0), altCizgi ? 17 : 6);
+            if (altCizgi)
+                panel.Paint += (gonderen, e) =>
+                {
+                    using var kalem = new Pen(Tema.ZeminKoyu);
+                    e.Graphics.DrawLine(kalem, 0, panel.Height - 1, panel.Width, panel.Height - 1);
+                };
+            return panel;
         }
 
-        private static DevExpress.XtraGrid.Columns.GridColumn TarihSutunu(GridView gorunum, string alan, string baslik, string bicim)
-        {
-            var sutun = gorunum.Columns.AddVisible(alan, baslik);
-            sutun.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
-            sutun.DisplayFormat.FormatString = bicim;
-            return sutun;
-        }
+        // ---------------- Sol: sohbet ----------------
 
-        protected override void OnLoad(EventArgs e)
+        private Control SohbetBolumu()
         {
-            base.OnLoad(e);
-            try
+            var kutu = Kutu(new Padding(1), new Padding(0, 0, 10, 0));
+
+            // Mesajların aktığı alan (kaydırılabilir)
+            sohbetAlani.Dock = DockStyle.Fill;
+            sohbetAlani.AutoScroll = true;
+            sohbetAlani.BackColor = Tema.Kart;
+            sohbetAlani.AutoScrollMargin = new Size(0, Bosluk);
+            sohbetAlani.ClientSizeChanged += (gonderen, e) => MesajlariYerlestir();
+
+            lblHazirlaniyor.AllowHtmlString = true;
+            lblHazirlaniyor.Appearance.Font = new Font("Segoe UI", 10F);
+            lblHazirlaniyor.Appearance.ForeColor = Tema.IkincilMetin;
+            lblHazirlaniyor.Appearance.BackColor = Tema.Kart;
+            zamanlayici.Tick += (gonderen, e) => HazirlaniyorYaz(!_noktaAcik);
+
+            // Alt: öneri çipleri + soru kutusu
+            var alt = new Panel { Dock = DockStyle.Bottom, Height = 132, BackColor = Tema.Kart, Padding = new Padding(Bosluk, 14, Bosluk, 16) };
+            alt.Paint += (gonderen, e) =>
             {
-                slkZiyaretci.Properties.DataSource = _ziyaretciServisi.Listele().OrderBy(z => z.Ad).ToList();
-            }
-            catch (Exception ex)
+                using var kalem = new Pen(Tema.ZeminKoyu);
+                e.Graphics.DrawLine(kalem, 0, 0, alt.Width, 0);
+            };
+
+            cipler.Dock = DockStyle.Top;
+            cipler.Height = 50;
+            cipler.WrapContents = false;
+            cipler.BackColor = Tema.Kart;
+            cipler.Controls.Add(OneriCipi("Bu ay biten sergiler", () => _ = Gonder("Bu ay biten sergiler hangileri?")));
+            cipler.Controls.Add(OneriCipi("En çok satan etkinlik", () => _ = Gonder("En çok bilet satılan etkinlik hangisi?")));
+            cipler.Controls.Add(OneriCipi("Eser için sergi metni yaz", EserlereGit));
+            cipler.Controls.Add(OneriCipi("Ziyaretçiye öneri", ZiyaretciOnerisineGit));
+
+            var girisSatiri = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Kart };
+            txtSoru.Dock = DockStyle.Fill;
+            txtSoru.Properties.AutoHeight = false;
+            txtSoru.Properties.Appearance.Font = new Font("Segoe UI", 11F);
+            txtSoru.Properties.NullValuePrompt = "Asistana bir şey sor…";
+            txtSoru.Properties.MaxLength = SohbetServisi.EnFazlaSoruUzunlugu;
+            txtSoru.KeyDown += (gonderen, e) =>
             {
-                Mesaj.HataGoster(ex);
-            }
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;          // "dıt" sesini engelle
+                    _ = Gonder(txtSoru.Text);
+                }
+            };
+
+            btnGonder.Text = "Gönder";
+            btnGonder.Dock = DockStyle.Right;
+            btnGonder.Width = 118;
+            btnGonder.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnGonder.Appearance.ForeColor = Color.White;
+            btnGonder.Appearance.BackColor = Tema.Vurgu;
+            btnGonder.Click += (gonderen, e) => _ = Gonder(txtSoru.Text);
+
+            var aralik = new Panel { Dock = DockStyle.Right, Width = 8, BackColor = Tema.Kart };
+            girisSatiri.Controls.Add(txtSoru);
+            girisSatiri.Controls.Add(aralik);
+            girisSatiri.Controls.Add(btnGonder);
+
+            alt.Controls.Add(girisSatiri);
+            alt.Controls.Add(cipler);
+
+            // Dock sırası: önce Fill, sonra kenarlar (sondan eklenen önce yerleşir)
+            kutu.Controls.Add(sohbetAlani);
+            kutu.Controls.Add(alt);
+            kutu.Controls.Add(BolumBasligi("Sohbet", _yapayZeka.SaglayiciAdi, altCizgi: true));
+            return kutu;
+        }
+
+        private static Cip OneriCipi(string metin, Action tiklaninca)
+        {
+            var cip = new Cip(metin, tiklanabilir: true);
+            cip.Click += (gonderen, e) => tiklaninca();
+            return cip;
+        }
+
+        // ---------------- Sağ üst: doğal dille arama ----------------
+
+        private Control AramaBolumu()
+        {
+            var kutu = Kutu(new Padding(Bosluk, 14, Bosluk, Bosluk), new Padding(0, 0, 0, 16));
+
+            var girisSatiri = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Tema.Kart, Padding = new Padding(0, 6, 0, 6) };
+            txtArama.Dock = DockStyle.Fill;
+            txtArama.Properties.AutoHeight = false;
+            txtArama.Properties.Appearance.Font = new Font("Segoe UI", 10.5F);
+            txtArama.Properties.NullValuePrompt = "ör. 19. yüzyıl yağlıboya eserler";
+            txtArama.KeyDown += (gonderen, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                {
+                    e.SuppressKeyPress = true;
+                    _ = Ara();
+                }
+            };
+            btnAra.Text = "Ara";
+            btnAra.Dock = DockStyle.Right;
+            btnAra.Width = 80;
+            btnAra.Appearance.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnAra.ImageOptions.ImageUri.Uri = "Find;Size16x16";
+            btnAra.Click += (gonderen, e) => _ = Ara();
+            girisSatiri.Controls.Add(txtArama);
+            girisSatiri.Controls.Add(new Panel { Dock = DockStyle.Right, Width = 8, BackColor = Tema.Kart });
+            girisSatiri.Controls.Add(btnAra);
+
+            lblFiltreBasligi.Dock = DockStyle.Top;
+            lblFiltreBasligi.Height = 28;
+            lblFiltreBasligi.TextAlign = ContentAlignment.MiddleLeft;
+            lblFiltreBasligi.Font = new Font("Segoe UI", 9F);
+            lblFiltreBasligi.ForeColor = Tema.IkincilMetin;
+            lblFiltreBasligi.Text = "Bir cümle yazın; yapay zeka onu filtrelere çevirir, eserleri program süzer.";
+
+            filtreCipleri.Dock = DockStyle.Top;
+            filtreCipleri.AutoSize = true;
+            filtreCipleri.MinimumSize = new Size(0, 8);
+            filtreCipleri.BackColor = Tema.Kart;
+            filtreCipleri.Padding = new Padding(0, 0, 0, 6);
+
+            tabloSonuc.Dock = DockStyle.Fill;
+            tabloSonuc.MainView = gorunumSonuc;
+            tabloSonuc.ViewCollection.Add(gorunumSonuc);
+            gorunumSonuc.GridControl = tabloSonuc;
+            gorunumSonuc.OptionsBehavior.Editable = false;
+            gorunumSonuc.OptionsBehavior.AutoPopulateColumns = false;
+            gorunumSonuc.OptionsView.ShowGroupPanel = false;
+            gorunumSonuc.OptionsView.ShowAutoFilterRow = false;
+            gorunumSonuc.OptionsDetail.EnableMasterViewMode = false;     // Eser.Sergiler listesi için "+" çıkmasın
+            gorunumSonuc.OptionsCustomization.AllowGroup = false;
+            gorunumSonuc.Columns.AddVisible(nameof(Eser.Ad), "Eser").Width = 170;
+            gorunumSonuc.Columns.AddVisible("Sanatci.AdSoyad", "Sanatçı").Width = 140;
+            gorunumSonuc.Columns.AddVisible(nameof(Eser.Yil), "Yıl").Width = 60;
+            gorunumSonuc.OptionsView.ColumnAutoWidth = true;
+            gorunumSonuc.CustomDrawEmptyForeground += (gonderen, e) =>
+            {
+                if (tabloSonuc.DataSource is List<Eser> { Count: 0 })
+                    e.Appearance.DrawString(e.Cache, "Bu filtrelere uyan eser bulunamadı.", e.Bounds);
+            };
+            Tema.TabloStili(gorunumSonuc);
+
+            kutu.Controls.Add(tabloSonuc);
+            kutu.Controls.Add(filtreCipleri);
+            kutu.Controls.Add(lblFiltreBasligi);
+            kutu.Controls.Add(girisSatiri);
+            kutu.Controls.Add(BolumBasligi("Doğal dille arama", "AI → filtre → LINQ", altCizgi: false));
+            return kutu;
+        }
+
+        // ---------------- Sağ alt: arka planda ne oluyor? ----------------
+
+        private static Control ArkaPlanKutusu()
+        {
+            var kutu = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Metin, Padding = new Padding(Bosluk), Margin = Padding.Empty };
+
+            const string kod = "<color=159,211,206>";
+            var lbl = new LabelControl
+            {
+                Dock = DockStyle.Fill,
+                AllowHtmlString = true,
+                AutoSizeMode = LabelAutoSizeMode.None,
+                Text = "<size=+2><b><color=255,255,255>Arka planda ne oluyor?</color></b></size>\n\n" +
+                       "1.  Uygulama ilgili kayıtları EF Core ile çeker.\n" +
+                       $"2.  {kod}IYapayZekaServisi</color> soruyu + kayıtları API'ye gönderir.\n" +
+                       $"3.  Yanıt ekrana yazılır; API anahtarı {kod}appsettings.json</color>'da, .gitignore'da.\n" +
+                       "4.  Aramada yapay zeka sadece cümleyi filtreye çevirir; eserleri program LINQ ile süzer."
+            };
+            lbl.Appearance.Font = new Font("Segoe UI", 9.75F);
+            lbl.Appearance.ForeColor = Color.FromArgb(0xED, 0xEA, 0xE3);
+            lbl.Appearance.BackColor = Tema.Metin;
+            lbl.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            lbl.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Top;
+            kutu.Controls.Add(lbl);
+            return kutu;
         }
 
         // ===================================================================
-        //  İŞLEMLER
+        //  SOHBET
         // ===================================================================
 
-        private void BosDurum()
+        private void KarsilamaMesaji()
         {
-            lblProfil.Text = "Yukarıdan bir ziyaretçi seçin.";
-            tabloGecmis.DataSource = null;
-            OnerileriTemizle("Bir ziyaretçi seçip \"Yapay zekaya sor\" düğmesine basın. " +
-                             "Yapay zeka, ziyaretçinin geçmişine ve profiline göre yaklaşan etkinliklerden en uygun 3 tanesini gerekçesiyle önerir.");
+            string metin = "Merhaba! Etkinlikler, sergiler ve eserler hakkında soru sorabilirsiniz. Örneğin:\n" +
+                           "- Bu cumartesi 7 ve 10 yaşında iki çocuklu bir aile geliyor, ne önerirsin?\n" +
+                           "- Hangi etkinlikte yer kalmadı?\n" +
+                           "Önerdiğim etkinlikleri **Gişede aç** düğmesiyle doğrudan satışa açabilirsiniz.";
+            if (!_yapayZeka.HazirMi)
+                metin += "\n\n**Uyarı:** appsettings.json dosyasında API anahtarı tanımlı değil; yanıt alınamaz.";
+            MesajEkle(new SohbetBalonu(false, metin));
         }
 
-        private void OnerileriTemizle(string yorum)
+        private void MesajEkle(Control mesaj)
         {
-            tabloOneri.DataSource = null;
-            lblYorum.Text = yorum;
-            btnBiletKes.Enabled = false;
+            _mesajlar.Add(mesaj);
+            sohbetAlani.Controls.Add(mesaj);
+            MesajlariYerlestir();
+            sohbetAlani.ScrollControlIntoView(mesaj);
         }
 
-        private void ZiyaretciSecildi()
+        private void MesajKaldir(Control mesaj)
         {
-            Ziyaretci? z = SeciliZiyaretci;
-            btnSor.Enabled = z != null;
-            if (z == null)
-            {
-                BosDurum();
-                return;
-            }
-
-            try
-            {
-                List<Bilet> gecmis = _oneriServisi.Gecmis(z);
-                lblProfil.Text = $"{z.BilgiOzeti()}\nToplam {gecmis.Count} bilet";     // çok biçimli BilgiOzeti()
-                tabloGecmis.DataSource = gecmis;
-                OnerileriTemizle("\"Yapay zekaya sor\" düğmesine basın.");
-            }
-            catch (Exception ex)
-            {
-                Mesaj.HataGoster(ex);
-            }
+            _mesajlar.Remove(mesaj);
+            sohbetAlani.Controls.Remove(mesaj);
+            MesajlariYerlestir();
         }
 
         /// <summary>
-        /// Yapay zekadan öneri alır. async/await: istek birkaç saniye sürer, ekran donmaz.
+        /// Balonları alt alta dizer: kullanıcınınkiler sağa, asistanınkiler sola yaslı.
+        /// Konumlara AutoScrollPosition eklenir; alan kaydırılmışken de doğru yere yerleşsinler.
         /// </summary>
-        private async Task OneriAl()
+        private void MesajlariYerlestir()
         {
-            Ziyaretci? z = SeciliZiyaretci;
-            if (z == null)
+            // Dikey kaydırma çubuğunun yeri baştan ayrılır; çubuk çıkınca balonlar taşıp yatay çubuk açmasın
+            int genislik = sohbetAlani.Width - 2 * Bosluk - SystemInformation.VerticalScrollBarWidth - 2;
+            if (genislik < 100)
                 return;
 
-            string eskiYazi = btnSor.Text;
+            sohbetAlani.SuspendLayout();
+            int y = 20;
+            foreach (Control mesaj in _mesajlar)
+            {
+                if (mesaj is SohbetBalonu balon)
+                    balon.Yerlestir((int)(genislik * (balon.KullaniciMi ? 0.75 : 0.82)));
+                int x = mesaj is SohbetBalonu { KullaniciMi: true } ? Bosluk + genislik - mesaj.Width : Bosluk;
+                mesaj.Location = new Point(x, y + sohbetAlani.AutoScrollPosition.Y);
+                y += mesaj.Height + 16;
+            }
+            sohbetAlani.ResumeLayout();
+        }
+
+        private bool _noktaAcik;
+
+        /// <summary>"● Yanıt hazırlanıyor…" — nokta yanıp söner (zamanlayıcı).</summary>
+        private void HazirlaniyorYaz(bool noktaAcik)
+        {
+            _noktaAcik = noktaAcik;
+            Color nokta = noktaAcik ? Tema.Vurgu : Tema.VurguAcik;
+            lblHazirlaniyor.Text = $"<color={nokta.R},{nokta.G},{nokta.B}>●</color>  Yanıt hazırlanıyor…";
+        }
+
+        private bool _bekleniyor;
+
+        /// <summary>
+        /// Soruyu gönderir. async: yapay zeka birkaç saniye düşünürken ekran donmaz,
+        /// "Yanıt hazırlanıyor…" göstergesi yanıp söner.
+        /// </summary>
+        private async Task Gonder(string soru)
+        {
+            soru = soru.Trim();
+            if (_bekleniyor || soru.Length == 0)
+                return;
+
+            _bekleniyor = true;
+            GirisiKilitle(true);
+            txtSoru.Text = "";
+            MesajEkle(new SohbetBalonu(true, soru));
+            HazirlaniyorYaz(true);
+            MesajEkle(lblHazirlaniyor);
+            zamanlayici.Start();
+
             try
             {
-                btnSor.Enabled = false;
-                slkZiyaretci.Enabled = false;
-                btnSor.Text = "Düşünüyor...";
-                OnerileriTemizle("Yapay zeka ziyaretçinin geçmişini ve yaklaşan etkinlikleri değerlendiriyor...");
-                UseWaitCursor = true;
+                SohbetYaniti yanit = await _sohbet.SorAsync(soru);
 
-                OneriSonucu sonuc = await _oneriServisi.OneriAlAsync(z);
-
-                tabloOneri.DataSource = sonuc.Oneriler;
-                lblYorum.Text = string.IsNullOrWhiteSpace(sonuc.GenelYorum) ? "" : $"Asistanın notu: {sonuc.GenelYorum}";
-                gorunumOneri.FocusedRowHandle = 0;
-                btnBiletKes.Enabled = SeciliOneri != null;
+                var eylemler = yanit.OnerilenEtkinlikler
+                    .Select(e => ($"Gişede aç · {e.Ad} ({e.Tarih:dd.MM HH:mm})", (Action)(() => GiseyeGit(e))))
+                    .ToList();
+                YanitiGoster(new SohbetBalonu(false, yanit.Metin, eylemler));
+            }
+            catch (SanatMerkeziException ex)
+            {
+                // Beklenen hatalar (anahtar yok, kota, boş soru...) sohbetin içinde gösterilir
+                YanitiGoster(new SohbetBalonu(false, $"**Yanıt alınamadı.** {ex.Message}"));
             }
             catch (Exception ex)
             {
-                OnerileriTemizle("Öneri alınamadı.");
+                YanitiGoster(new SohbetBalonu(false, "**Yanıt alınamadı.** Beklenmeyen bir hata oluştu."));
                 Mesaj.HataGoster(ex);
             }
             finally
             {
-                UseWaitCursor = false;
-                btnSor.Text = eskiYazi;
-                btnSor.Enabled = SeciliZiyaretci != null;
-                slkZiyaretci.Enabled = true;
+                _bekleniyor = false;
+                GirisiKilitle(false);
+                txtSoru.Focus();
             }
         }
 
-        /// <summary>Gişe ekranını açar; önerilen etkinlik ve ziyaretçi hazır seçili gelir.</summary>
-        private void GiseyeGit()
+        private void YanitiGoster(SohbetBalonu balon)
         {
-            if (SeciliOneri is not EtkinlikOnerisi oneri || SeciliZiyaretci is not Ziyaretci z)
+            zamanlayici.Stop();
+            MesajKaldir(lblHazirlaniyor);
+            MesajEkle(balon);
+        }
+
+        private void GirisiKilitle(bool kilitli)
+        {
+            txtSoru.Enabled = !kilitli;
+            btnGonder.Enabled = !kilitli;
+            foreach (Control cip in cipler.Controls)
+                cip.Enabled = !kilitli;
+        }
+
+        private void YeniSohbet()
+        {
+            if (_bekleniyor)
+                return;
+            _sohbet.Temizle();
+            foreach (Control mesaj in _mesajlar.ToList())
+            {
+                sohbetAlani.Controls.Remove(mesaj);
+                if (mesaj != lblHazirlaniyor)
+                    mesaj.Dispose();
+            }
+            _mesajlar.Clear();
+            KarsilamaMesaji();
+        }
+
+        // ---------------- Başka ekranlara geçiş ----------------
+
+        /// <summary>Gişe ekranını açar; önerilen etkinlik hazır seçili gelir.</summary>
+        private void GiseyeGit(Etkinlik etkinlik)
+        {
+            if (MdiParent is AnaForm anaForm)
+                anaForm.FormAc<GiseForm>().Hazirla(etkinlik.Id);
+        }
+
+        /// <summary>Sergi metni, eserin detay panelindeki yapay zeka kutusunda üretilip kaydediliyor.</summary>
+        private void EserlereGit()
+        {
+            if (MdiParent is AnaForm anaForm)
+                anaForm.FormAc<EserListeForm>();
+        }
+
+        private void ZiyaretciOnerisineGit()
+        {
+            if (MdiParent is AnaForm anaForm)
+                anaForm.FormAc<ZiyaretciOneriForm>();
+        }
+
+        // ===================================================================
+        //  DOĞAL DİLLE ARAMA
+        // ===================================================================
+
+        private async Task Ara()
+        {
+            string sorgu = txtArama.Text.Trim();
+            if (sorgu.Length == 0 || !btnAra.Enabled)
                 return;
 
-            if (MdiParent is AnaForm anaForm)
-                anaForm.FormAc<GiseForm>().Hazirla(oneri.Etkinlik.Id, z.Id);
+            btnAra.Enabled = false;
+            txtArama.Enabled = false;
+            lblFiltreBasligi.Text = "Yapay zeka cümleyi filtrelere çeviriyor…";
+            FiltreCipleriniTemizle();
+            try
+            {
+                AramaSonucu sonuc = await _arama.AraAsync(sorgu);
+
+                if (sonuc.Filtre.BosMu)
+                    lblFiltreBasligi.Text = "Cümleden filtre çıkarılamadı; tüm eserler gösteriliyor.";
+                else
+                {
+                    lblFiltreBasligi.Text = $"AI sorguyu filtrelere çevirdi ({sonuc.Eserler.Count} eser):";
+                    foreach (string etiket in sonuc.Filtre.Etiketler())
+                        filtreCipleri.Controls.Add(new Cip(etiket, tiklanabilir: false));
+                }
+                tabloSonuc.DataSource = sonuc.Eserler;
+            }
+            catch (SanatMerkeziException ex)
+            {
+                lblFiltreBasligi.Text = ex.Message;
+                tabloSonuc.DataSource = null;
+            }
+            catch (Exception ex)
+            {
+                lblFiltreBasligi.Text = "Arama yapılamadı.";
+                Mesaj.HataGoster(ex);
+            }
+            finally
+            {
+                btnAra.Enabled = true;
+                txtArama.Enabled = true;
+            }
+        }
+
+        private void FiltreCipleriniTemizle()
+        {
+            foreach (Control cip in filtreCipleri.Controls.Cast<Control>().ToList())
+                cip.Dispose();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                zamanlayici.Dispose();
+                if (!_mesajlar.Contains(lblHazirlaniyor))
+                    lblHazirlaniyor.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }
