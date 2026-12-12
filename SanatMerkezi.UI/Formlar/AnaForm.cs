@@ -10,6 +10,7 @@ using SanatMerkezi.UI.Formlar.Gise;
 using SanatMerkezi.UI.Formlar.Kayitlar;
 using SanatMerkezi.UI.Formlar.Raporlar;
 using SanatMerkezi.UI.Formlar.Asistan;
+using SanatMerkezi.UI.Temel;
 using SanatMerkezi.UI.Yardimcilar;
 
 namespace SanatMerkezi.UI.Formlar
@@ -31,6 +32,14 @@ namespace SanatMerkezi.UI.Formlar
         private readonly XtraTabbedMdiManager sekmeYoneticisi = new XtraTabbedMdiManager();
         private readonly AccordionControl menu = new AccordionControl();
 
+        // Şerit sekmeleri
+        private RibbonPage sayfaGiris = null!, sayfaKayitlar = null!, sayfaRaporlar = null!, sayfaYapayZeka = null!;
+        private RibbonPageGroup grpKayitIpucu = null!;
+
+        // Açık ekrana göre şeride eklenen (ekran değişince silinen) gruplar ve düğmeler
+        private readonly List<RibbonPageGroup> dinamikGruplar = new();
+        private readonly List<BarItem> dinamikDugmeler = new();
+
         // Hangi form türü menüde hangi satıra karşılık geliyor (sekme değişince menüyü eşlemek için)
         private readonly Dictionary<Type, AccordionControlElement> menuOgeleri = new();
 
@@ -51,33 +60,39 @@ namespace SanatMerkezi.UI.Formlar
             ribbon.ToolbarLocation = RibbonQuickAccessToolbarLocation.Hidden;
 
             // ---------------- ŞERİT (RIBBON) ----------------
-            var sayfa = new RibbonPage("Ana Sayfa");
+            // Taslaktaki gibi 4 sekme. Ekranlar arası geçiş soldaki menüden yapılıyor;
+            // şeritte o an açık ekranın İŞLEMLERİ duruyor (Yeni, Düzenle, Sil, Excel'e Aktar...).
+            sayfaGiris = new RibbonPage("Giriş");
+            sayfaKayitlar = new RibbonPage("Kayıtlar");
+            sayfaRaporlar = new RibbonPage("Raporlar");
+            sayfaYapayZeka = new RibbonPage("Yapay Zeka");
 
             var grpGenel = new RibbonPageGroup("Genel");
             grpGenel.ItemLinks.Add(Dugme("Ana Panel", "business objects/bo_dashboard", () => FormAc<AnaPanelForm>()));
+            grpGenel.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => FormAc<GiseForm>()));
+            var grpOturum = new RibbonPageGroup("Oturum");
+            grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "outlook inspired/close", OturumuKapat));
+            sayfaGiris.Groups.AddRange(new[] { grpGenel, grpOturum });
 
-            var grpKayitlar = new RibbonPageGroup("Kayıtlar");
-            grpKayitlar.ItemLinks.Add(Dugme("Merkezler", "business objects/bo_department", () => FormAc<MerkezListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Sanatçılar", "business objects/bo_employee", () => FormAc<SanatciListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Eserler", "dashboards/images", () => FormAc<EserListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Sergiler", "icon builder/business_presentation", () => FormAc<SergiListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Etkinlikler", "scheduling/calendar", () => FormAc<EtkinlikListeForm>()));
-            grpKayitlar.ItemLinks.Add(Dugme("Ziyaretçiler", "business objects/bo_contact", () => FormAc<ZiyaretciListeForm>()));
-
-            var grpGise = new RibbonPageGroup("Gişe");
-            grpGise.ItemLinks.Add(Dugme("Bilet Satışı", "dashboards/currency", () => FormAc<GiseForm>()));
+            // Kayıtlar sekmesi: açık kayıt ekranının işlemleriyle dinamik olarak dolar (IslemleriGuncelle).
+            // Hiç kayıt ekranı açık değilse sadece bir ipucu görünür.
+            grpKayitIpucu = new RibbonPageGroup("Kayıtlar");
+            var ipucu = new BarStaticItem { Caption = "Soldaki menüden bir kayıt ekranı açın (Merkezler, Eserler...)." };
+            ribbon.Items.Add(ipucu);
+            grpKayitIpucu.ItemLinks.Add(ipucu);
+            sayfaKayitlar.Groups.Add(grpKayitIpucu);
 
             var grpRaporlar = new RibbonPageGroup("Raporlar");
             grpRaporlar.ItemLinks.Add(Dugme("Satış Raporu", "business objects/bo_report", () => FormAc<SatisRaporuForm>()));
+            sayfaRaporlar.Groups.Add(grpRaporlar);
 
             var grpYapayZeka = new RibbonPageGroup("Yapay Zeka");
             grpYapayZeka.ItemLinks.Add(Dugme("AI Asistan", "icon builder/business_idea", () => FormAc<AiAsistanForm>()));
+            grpYapayZeka.ItemLinks.Add(Dugme("Sergi Metni Üret", "dashboards/images", () => FormAc<EserListeForm>()));
+            sayfaYapayZeka.Groups.Add(grpYapayZeka);
 
-            var grpOturum = new RibbonPageGroup("Oturum");
-            grpOturum.ItemLinks.Add(Dugme("Oturumu Kapat", "outlook inspired/close", OturumuKapat));
-
-            sayfa.Groups.AddRange(new[] { grpGenel, grpKayitlar, grpGise, grpRaporlar, grpYapayZeka, grpOturum });
-            ribbon.Pages.Add(sayfa);
+            foreach (RibbonPage sekme in new[] { sayfaGiris, sayfaKayitlar, sayfaRaporlar, sayfaYapayZeka })
+                ribbon.Pages.Add(sekme);
 
             // ---------------- DURUM ÇUBUĞU ----------------
             string rol = Oturum.AktifPersonel?.Rol == PersonelRolu.Yonetici ? "Yönetici" : "Gişe Görevlisi";
@@ -98,7 +113,13 @@ namespace SanatMerkezi.UI.Formlar
             StatusBar = durumCubugu;
 
             sekmeYoneticisi.MdiParent = this;
-            sekmeYoneticisi.SelectedPageChanged += (gonderen, e) => MenuyuEsle();
+            sekmeYoneticisi.SelectedPageChanged += (gonderen, e) =>
+            {
+                MenuyuEsle();
+                IslemleriGuncelle();
+            };
+            // Son sekme de kapanınca şerit temizlensin
+            sekmeYoneticisi.PageRemoved += (gonderen, e) => IslemleriGuncelle();
         }
 
         /// <summary>Taslaktaki sırayla sol menü. Her satır şeritteki düğmeyle aynı ekranı açar.</summary>
@@ -144,6 +165,55 @@ namespace SanatMerkezi.UI.Formlar
             oge.Click += (gonderen, e) => FormAc<T>();
             grup.Elements.Add(oge);
             menuOgeleri[typeof(T)] = oge;
+        }
+
+        /// <summary>
+        /// Açık ekranın işlemlerini şeride dizer.
+        /// Ekran IEkranIslemleri arayüzünü uyguluyorsa (tüm liste ekranları ve Satış Raporu) işlemleri
+        /// gruplarına göre ("Kayıt", "Dışa Aktar", "Görünüm"...) ilgili sekmeye eklenir ve o sekme seçilir.
+        /// Ana form ekranın gerçek türünü bilmez; sadece arayüze bakar (çok biçimlilik).
+        /// </summary>
+        private void IslemleriGuncelle()
+        {
+            // Önceki ekranın düğmelerini kaldır
+            foreach (RibbonPageGroup grup in dinamikGruplar)
+                grup.Page?.Groups.Remove(grup);
+            foreach (BarItem dugme in dinamikDugmeler)
+            {
+                ribbon.Items.Remove(dugme);
+                dugme.Dispose();
+            }
+            dinamikGruplar.Clear();
+            dinamikDugmeler.Clear();
+
+            Form? aktif = sekmeYoneticisi.SelectedPage?.MdiChild;
+
+            if (aktif is IEkranIslemleri ekran)
+            {
+                RibbonPage sayfa = ekran.SeritSekmesi == "Raporlar" ? sayfaRaporlar : sayfaKayitlar;
+                foreach (var grup in ekran.Islemler.GroupBy(i => i.Grup))
+                {
+                    var ribbonGrubu = new RibbonPageGroup(grup.Key);
+                    foreach (EkranIslemi islem in grup)
+                    {
+                        var dugme = new BarButtonItem(ribbon.Manager, islem.Baslik) { RibbonStyle = RibbonItemStyles.Large };
+                        dugme.ImageOptions.ImageUri.Uri = islem.Simge;       // 16 ve 32 piksellik hali kendiliğinden
+                        dugme.ItemClick += (gonderen, e) => islem.Calistir();
+                        ribbonGrubu.ItemLinks.Add(dugme);
+                        dinamikDugmeler.Add(dugme);
+                    }
+                    sayfa.Groups.Add(ribbonGrubu);
+                    dinamikGruplar.Add(ribbonGrubu);
+                }
+                grpKayitIpucu.Visible = sayfa != sayfaKayitlar;
+                ribbon.SelectedPage = sayfa;
+            }
+            else
+            {
+                grpKayitIpucu.Visible = true;
+                // İşlem vermeyen ekranlarda ilgili sekmeye geç
+                ribbon.SelectedPage = aktif is AiAsistanForm ? sayfaYapayZeka : sayfaGiris;
+            }
         }
 
         /// <summary>Açık sekme değişince (şeritten açılsa bile) menüde o ekranın satırını seç.</summary>
