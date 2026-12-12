@@ -27,7 +27,7 @@ namespace SanatMerkezi.UI.Temel
     /// GENERIC KISIT: "where T : BaseEntity" -> her kaydın Id'si olduğunu bildiğimiz için
     /// seçili satırın Id'siyle Getir/Sil çağırabiliyoruz.
     /// </summary>
-    public abstract class ListeFormuBase<T> : XtraForm where T : BaseEntity
+    public abstract class ListeFormuBase<T> : XtraForm, IEkranIslemleri where T : BaseEntity
     {
         protected readonly GridControl tablo = new GridControl();
         protected readonly GridView gorunum = new GridView();
@@ -35,7 +35,10 @@ namespace SanatMerkezi.UI.Temel
         protected readonly Panel baslikPaneli = new Panel();
         private readonly Label lblBaslik = new Label();
         private readonly Label lblKayitSayisi = new Label();
-        private int _dugmeX = 12;     // bir sonraki düğmenin soldan konumu
+
+        // Bu ekranın şeride koyduğu işlemler (IEkranIslemleri). Ana form bunları "Kayıtlar" sekmesine dizer.
+        private readonly List<EkranIslemi> _islemler = new();
+        public IReadOnlyList<EkranIslemi> Islemler => _islemler;
 
         // ---------------- ALT SINIFLARIN DOLDURACAĞI KISIMLAR ----------------
 
@@ -60,17 +63,17 @@ namespace SanatMerkezi.UI.Temel
 
         private void ArayuzuOlustur()
         {
-            // Üstteki düğme çubuğu
+            // İşlemler artık ekranın içinde değil, üstteki şeritte (tasarım taslağındaki gibi).
+            // Eski düğme çubuğu yerleşim için duruyor ama görünmüyor.
             dugmePaneli.Dock = DockStyle.Top;
-            dugmePaneli.Height = 52;
-            dugmePaneli.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+            dugmePaneli.Visible = false;
 
-            Dugme("Yeni", "Add", Yeni);
-            Dugme("Düzenle", "Edit", Duzenle);
-            Dugme("Sil", "Delete", Sil);
-            Dugme("Yenile", "Refresh", Listele);
-            Dugme("Excel'e Aktar", "ExportToXLSX", () => DisariAktar(DisaAktarma.Excel));
-            Dugme("PDF'e Aktar", "ExportToPDF", () => DisariAktar(DisaAktarma.Pdf));
+            Dugme("Yeni", "Add", Yeni, "Kayıt");
+            Dugme("Düzenle", "Edit", Duzenle, "Kayıt");
+            Dugme("Sil", "Delete", Sil, "Kayıt");
+            Dugme("Yenile", "Refresh", Listele, "Kayıt");
+            Dugme("Excel'e Aktar", "ExportToXLSX", () => DisariAktar(DisaAktarma.Excel), "Dışa Aktar");
+            Dugme("PDF'e Aktar", "ExportToPDF", () => DisariAktar(DisaAktarma.Pdf), "Dışa Aktar");
 
             // Tablo
             tablo.Dock = DockStyle.Fill;
@@ -110,22 +113,11 @@ namespace SanatMerkezi.UI.Temel
         }
 
         /// <summary>
-        /// Düğme çubuğuna bir düğme ekler. protected: alt sınıflar kendi düğmelerini de ekleyebilir
-        /// (ör. Eserler ekranındaki "Kart Görünümü" / "Liste Görünümü").
+        /// Şeride bir işlem ekler. protected: alt sınıflar kendi işlemlerini de ekleyebilir
+        /// (ör. Eserler ekranındaki "Kart Görünümü" / "Liste Görünümü"). Grup verilmezse "Görünüm".
         /// </summary>
-        protected void Dugme(string baslik, string simge, Action tiklaninca)
-        {
-            var dugme = new SimpleButton
-            {
-                Text = baslik,
-                Location = new Point(_dugmeX, 10),
-                Size = new Size(baslik.Length > 8 ? 140 : 100, 32)
-            };
-            dugme.ImageOptions.ImageUri.Uri = simge + ";Size16x16";   // küçük (16 piksel) simge
-            dugme.Click += (gonderen, e) => tiklaninca();
-            dugmePaneli.Controls.Add(dugme);
-            _dugmeX += dugme.Width + 8;
-        }
+        protected void Dugme(string baslik, string simge, Action tiklaninca, string grup = "Görünüm")
+            => _islemler.Add(new EkranIslemi(baslik, simge, tiklaninca, grup));
 
         protected override void OnLoad(EventArgs e)
         {

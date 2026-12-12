@@ -26,8 +26,8 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
         {
             Text = "Etkinlikler";
             // LocalDateTimeNow(): DevExpress filtre dilinde "şu an"
-            Dugme("Sadece Yaklaşanlar", "Filter", () => gorunum.ActiveFilterString = "[Tarih] >= LocalDateTimeNow()");
-            Dugme("Tümü", "ClearFilter", () => gorunum.ActiveFilterString = string.Empty);
+            Dugme("Sadece Yaklaşanlar", "Filter", () => gorunum.ActiveFilterString = "[Tarih] >= LocalDateTimeNow()", "Filtre");
+            Dugme("Tümü", "ClearFilter", () => gorunum.ActiveFilterString = string.Empty, "Filtre");
         }
 
         protected override BaseServis<Etkinlik> Servis => _servis;
