@@ -43,6 +43,21 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
         private readonly ComboBoxEdit cmbTeknik = new ComboBoxEdit();
         private readonly ComboBoxEdit cmbDonem = new ComboBoxEdit();
 
+        // Sağdaki detay paneli
+        private readonly Panel detayPaneli = new Panel();
+        private readonly PictureEdit picDetay = new PictureEdit();
+        private readonly Label lblDetayAd = new Label();
+        private readonly Label lblDetaySanatci = new Label();
+        private readonly Label lblDetayBilgi = new Label();
+        private readonly Label lblDetaySergi = new Label();
+        private readonly MemoEdit memMetin = new MemoEdit();
+        private readonly Label lblKaydedilmedi = new Label();
+        private readonly SimpleButton btnUret = new SimpleButton();
+        private readonly SimpleButton btnAciklamayaKaydet = new SimpleButton();
+        private readonly SimpleButton btnDetayDuzenle = new SimpleButton();
+        private readonly SergiMetniServisi _sergiMetni = new SergiMetniServisi();
+        private Eser? _detayEseri;
+
         /// <summary>Görseli olmayan eserler için gri yer tutucu resim (bir kez çizilir, tüm kartlarda kullanılır).</summary>
         private static readonly Image GorselYok = YerTutucuCiz();
 
@@ -53,10 +68,243 @@ namespace SanatMerkezi.UI.Formlar.Kayitlar
             Dugme("Liste Görünümü", "Index", () => tablo.MainView = gorunum);
 
             Controls.Add(FiltrePaneli());
+            Controls.Add(DetayPaneli());
 
-            // Yerleşim sırası (sondan eklenen önce yerleşir): düğmeler en üstte, altında filtreler, kalan alan tablo
+            // Yerleşim sırası (sondan eklenen önce yerleşir): düğmeler en üstte, altında filtreler,
+            // sağda detay paneli, kalan alan kartlar / tablo
             Controls.SetChildIndex(tablo, 0);
+            Controls.SetChildIndex(detayPaneli, 1);
             Controls.SetChildIndex(dugmePaneli, Controls.Count - 1);
+
+            // Seçili eser değişince (kart ya da liste görünümünde) detay paneli güncellensin
+            kartlar.FocusedRowChanged += (gonderen, e) => DetayGoster();
+            gorunum.FocusedRowChanged += (gonderen, e) => DetayGoster();
+            tablo.DataSourceChanged += (gonderen, e) =>
+            {
+                if (IsHandleCreated)
+                    BeginInvoke(new Action(DetayGoster));     // tablo yeni veriyi yerleştirdikten sonra çalışsın
+            };
+        }
+
+        // ===================================================================
+        //  DETAY PANELİ (taslaktaki "Eser Detayı")
+        // ===================================================================
+
+        private Control DetayPaneli()
+        {
+            detayPaneli.Dock = DockStyle.Right;
+            detayPaneli.Width = 400;
+            detayPaneli.BackColor = Tema.Zemin;
+            detayPaneli.Padding = new Padding(0, 0, 16, 16);
+
+            // Beyaz, çerçeveli kutu; içerik sığmazsa kaydırma çubuğu çıksın
+            var kutu = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Kart, AutoScroll = true, Padding = new Padding(18, 14, 18, 14) };
+            kutu.Paint += (gonderen, e) =>
+            {
+                using var kalem = new Pen(Tema.Cerceve);
+                e.Graphics.DrawRectangle(kalem, 0, 0, kutu.Width - 1, kutu.Height - 1);
+            };
+
+            var yigin = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, BackColor = Tema.Kart };
+            yigin.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            const int icGenislik = 340;
+
+            yigin.Controls.Add(new Label { Text = "Eser Detayı", AutoSize = true, Font = new Font("Segoe UI", 12F, FontStyle.Bold), ForeColor = Tema.Metin, Margin = new Padding(0, 0, 0, 10) });
+
+            picDetay.Properties.ReadOnly = true;
+            picDetay.Properties.ShowMenu = false;
+            picDetay.Properties.SizeMode = PictureSizeMode.Zoom;
+            picDetay.Properties.NullText = "Görsel yok";
+            picDetay.Properties.Appearance.BackColor = Tema.ZeminKoyu;
+            picDetay.Size = new Size(icGenislik, 170);
+            picDetay.Margin = new Padding(0, 0, 0, 12);
+            yigin.Controls.Add(picDetay);
+
+            lblDetayAd.AutoSize = true;
+            lblDetayAd.MaximumSize = new Size(icGenislik, 0);
+            lblDetayAd.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
+            lblDetayAd.ForeColor = Tema.Metin;
+            yigin.Controls.Add(lblDetayAd);
+
+            lblDetaySanatci.AutoSize = true;
+            lblDetaySanatci.MaximumSize = new Size(icGenislik, 0);
+            lblDetaySanatci.Font = new Font("Segoe UI", 10F);
+            lblDetaySanatci.ForeColor = Tema.IkincilMetin;
+            lblDetaySanatci.Margin = new Padding(3, 2, 3, 10);
+            yigin.Controls.Add(lblDetaySanatci);
+
+            lblDetayBilgi.AutoSize = true;
+            lblDetayBilgi.MaximumSize = new Size(icGenislik, 0);
+            lblDetayBilgi.Font = new Font("Segoe UI", 9.5F);
+            lblDetayBilgi.ForeColor = Tema.Metin;
+            yigin.Controls.Add(lblDetayBilgi);
+
+            lblDetaySergi.AutoSize = true;
+            lblDetaySergi.MaximumSize = new Size(icGenislik, 0);
+            lblDetaySergi.Font = new Font("Segoe UI", 9.5F);
+            lblDetaySergi.ForeColor = Tema.Vurgu;
+            lblDetaySergi.Margin = new Padding(3, 6, 3, 12);
+            yigin.Controls.Add(lblDetaySergi);
+
+            yigin.Controls.Add(YapayZekaKutusu(icGenislik));
+
+            btnDetayDuzenle.Text = "Tüm alanları düzenle...";
+            btnDetayDuzenle.ImageOptions.ImageUri.Uri = "Edit;Size16x16";
+            btnDetayDuzenle.Size = new Size(icGenislik, 34);
+            btnDetayDuzenle.Margin = new Padding(0, 12, 0, 0);
+            btnDetayDuzenle.Click += (gonderen, e) => Duzenle();
+            yigin.Controls.Add(btnDetayDuzenle);
+
+            kutu.Controls.Add(yigin);
+            detayPaneli.Controls.Add(kutu);
+            return detayPaneli;
+        }
+
+        /// <summary>
+        /// Taslaktaki yeşil çerçeveli kutu: yapay zekanın ürettiği sergi metni,
+        /// "Yeniden Üret" ve "Açıklamaya Kaydet" düğmeleri.
+        /// </summary>
+        private Control YapayZekaKutusu(int genislik)
+        {
+            var kutu = new TableLayoutPanel
+            {
+                AutoSize = true,
+                ColumnCount = 2,
+                Width = genislik,
+                BackColor = Color.FromArgb(0xF2, 0xF8, 0xF7),
+                Padding = new Padding(12, 10, 12, 12),
+                Margin = new Padding(0)
+            };
+            kutu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            kutu.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            kutu.Paint += (gonderen, e) =>
+            {
+                using var kalem = new Pen(Color.FromArgb(0xCF, 0xE0, 0xDE));
+                e.Graphics.DrawRectangle(kalem, 0, 0, kutu.Width - 1, kutu.Height - 1);
+            };
+
+            var baslik = new Label { Text = "Yapay zeka ile sergi metni", AutoSize = true, Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Tema.Vurgu, Margin = new Padding(0, 0, 0, 6) };
+            kutu.Controls.Add(baslik, 0, 0);
+            kutu.SetColumnSpan(baslik, 2);
+
+            memMetin.Size = new Size(genislik - 24, 150);
+            memMetin.Properties.WordWrap = true;
+            memMetin.Properties.ScrollBars = ScrollBars.Vertical;
+            memMetin.Properties.NullValuePrompt = "Bu eser için henüz sergi metni yok. \"Yeniden Üret\" ile yapay zekaya yazdırabilirsiniz.";
+            memMetin.Margin = new Padding(0, 0, 0, 4);
+            memMetin.EditValueChanged += (gonderen, e) => KaydedilmediGoster();
+            kutu.Controls.Add(memMetin, 0, 1);
+            kutu.SetColumnSpan(memMetin, 2);
+
+            lblKaydedilmedi.Text = "● Kaydedilmedi";
+            lblKaydedilmedi.AutoSize = true;
+            lblKaydedilmedi.ForeColor = Tema.Hardal;
+            lblKaydedilmedi.Font = new Font("Segoe UI", 8.5F);
+            lblKaydedilmedi.Visible = false;
+            kutu.Controls.Add(lblKaydedilmedi, 0, 2);
+            kutu.SetColumnSpan(lblKaydedilmedi, 2);
+
+            btnUret.Text = "Yeniden Üret";
+            btnUret.Dock = DockStyle.Fill;
+            btnUret.Height = 38;
+            btnUret.Appearance.BackColor = Tema.Vurgu;
+            btnUret.Appearance.ForeColor = Color.White;
+            btnUret.Appearance.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            btnUret.Margin = new Padding(0, 4, 4, 0);
+            btnUret.Click += async (gonderen, e) => await MetniUret();
+            kutu.Controls.Add(btnUret, 0, 3);
+
+            btnAciklamayaKaydet.Text = "Açıklamaya Kaydet";
+            btnAciklamayaKaydet.Dock = DockStyle.Fill;
+            btnAciklamayaKaydet.Height = 38;
+            btnAciklamayaKaydet.Margin = new Padding(4, 4, 0, 0);
+            btnAciklamayaKaydet.Click += (gonderen, e) => AciklamayaKaydet();
+            kutu.Controls.Add(btnAciklamayaKaydet, 1, 3);
+
+            return kutu;
+        }
+
+        /// <summary>Seçili eseri sağdaki panelde gösterir. Seçim yoksa paneli boşaltır.</summary>
+        private void DetayGoster()
+        {
+            if (IsDisposed)
+                return;
+
+            _detayEseri = SeciliKayit;
+            Eser? e = _detayEseri;
+
+            picDetay.EditValue = e?.Gorsel;
+            lblDetayAd.Text = e?.Ad ?? "Eser seçilmedi";
+            lblDetaySanatci.Text = e == null ? "" : $"{e.Sanatci?.AdSoyad}{(e.Yil.HasValue ? $" · {e.Yil}" : "")}";
+
+            lblDetayBilgi.Text = e == null ? "" :
+                $"Teknik: {Bos(e.Teknik)}\n" +
+                $"Boyut: {Bos(e.Boyut)}\n" +
+                $"Envanter no: {Bos(e.EnvanterNo)}\n" +
+                $"Durum: {e.DurumMetni}  ·  Dönem: {e.Donem}";
+            lblDetaySergi.Text = e == null ? "" : $"Sergide: {e.SergiBilgisi}";
+
+            memMetin.EditValue = e?.Aciklama;
+            KaydedilmediGoster();
+
+            bool secili = e != null;
+            memMetin.Enabled = btnUret.Enabled = btnAciklamayaKaydet.Enabled = btnDetayDuzenle.Enabled = secili;
+        }
+
+        private static string Bos(string? metin) => string.IsNullOrWhiteSpace(metin) ? "—" : metin;
+
+        /// <summary>Kutudaki metin, eserin kayıtlı açıklamasından farklıysa "● Kaydedilmedi" yazısı görünsün.</summary>
+        private void KaydedilmediGoster()
+        {
+            string kayitli = _detayEseri?.Aciklama?.Trim() ?? "";
+            lblKaydedilmedi.Visible = _detayEseri != null && (memMetin.Text?.Trim() ?? "") != kayitli;
+        }
+
+        /// <summary>Yapay zekaya yeni bir sergi metni yazdırır (henüz kaydetmez).</summary>
+        private async Task MetniUret()
+        {
+            if (_detayEseri is not Eser eser)
+                return;
+
+            string eskiYazi = btnUret.Text;
+            try
+            {
+                btnUret.Enabled = btnAciklamayaKaydet.Enabled = false;
+                btnUret.Text = "Üretiliyor...";
+                UseWaitCursor = true;
+
+                memMetin.Text = await _sergiMetni.UretAsync(eser, eser.Sanatci);
+            }
+            catch (Exception ex)
+            {
+                Mesaj.HataGoster(ex);
+            }
+            finally
+            {
+                UseWaitCursor = false;
+                btnUret.Text = eskiYazi;
+                btnUret.Enabled = btnAciklamayaKaydet.Enabled = _detayEseri != null;
+            }
+        }
+
+        /// <summary>Kutudaki metni eserin açıklaması olarak veritabanına kaydeder (diğer alanlara dokunmaz).</summary>
+        private void AciklamayaKaydet()
+        {
+            if (_detayEseri is not Eser eser)
+                return;
+
+            try
+            {
+                string metin = memMetin.Text?.Trim() ?? "";
+                _servis.AciklamaKaydet(eser.Id, metin);
+                eser.Aciklama = metin;              // bellekteki listeyi de güncelle (yeniden yüklemeye gerek yok)
+                KaydedilmediGoster();
+                Mesaj.Bilgi($"\"{eser.Ad}\" için sergi metni kaydedildi.");
+            }
+            catch (Exception ex)
+            {
+                Mesaj.HataGoster(ex);
+            }
         }
 
         // ===================================================================
