@@ -210,5 +210,38 @@ namespace SanatMerkezi.Business.Servisler
 
         public int KalanKontenjan(int etkinlikId)
             => ContextIleCalistir(c => new EtkinlikRepository(c).KalanKontenjan(etkinlikId));
+
+        // ---------------- GİŞE TAKVİMİ ----------------
+
+        /// <summary>Verilen günün haftasının pazartesisi (Türkiye'de hafta pazartesi başlar).</summary>
+        public static DateTime HaftaninPazartesisi(DateTime gun)
+            => gun.Date.AddDays(-(((int)gun.DayOfWeek + 6) % 7));
+
+        /// <summary>Bir haftanın (pazartesiden itibaren 7 gün) etkinlikleri, doluluk için biletleriyle.</summary>
+        public List<Etkinlik> HaftaProgrami(DateTime haftaBasi)
+        {
+            DateTime bas = HaftaninPazartesisi(haftaBasi);
+            DateTime son = bas.AddDays(7);
+            return ContextIleCalistir(c => c.Etkinlikler.AsNoTracking()
+                .Include(e => e.Merkez)
+                .Include(e => e.Biletler)
+                .Where(e => e.Tarih >= bas && e.Tarih < son)
+                .OrderBy(e => e.Tarih)
+                .ToList());
+        }
+
+        /// <summary>
+        /// Gişe açıldığında gösterilecek hafta: sıradaki etkinliğin haftası.
+        /// (Bu hafta etkinlik kalmadıysa görevli boş bir takvimle karşılaşmasın.)
+        /// </summary>
+        public DateTime SiradakiEtkinlikHaftasi()
+        {
+            DateTime? ilk = ContextIleCalistir(c => c.Etkinlikler
+                .Where(e => e.Tarih >= DateTime.Now)
+                .OrderBy(e => e.Tarih)
+                .Select(e => (DateTime?)e.Tarih)
+                .FirstOrDefault());
+            return HaftaninPazartesisi(ilk ?? DateTime.Today);
+        }
     }
 }
