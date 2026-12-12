@@ -4,6 +4,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using SanatMerkezi.Business.Servisler;
+using SanatMerkezi.UI.Temel;
 using SanatMerkezi.UI.Yardimcilar;
 
 namespace SanatMerkezi.UI.Formlar.Raporlar
@@ -24,7 +25,7 @@ namespace SanatMerkezi.UI.Formlar.Raporlar
     /// her grubun ve tüm raporun toplamları DevExpress özet (summary) özelliğiyle hesaplanır.
     /// Excel ve PDF'e aktarırken gruplar ve toplamlar da dosyaya geçer.
     /// </summary>
-    public class SatisRaporuForm : XtraForm
+    public class SatisRaporuForm : XtraForm, IEkranIslemleri
     {
         private readonly RaporServisi _servis = new RaporServisi();
 
@@ -37,7 +38,19 @@ namespace SanatMerkezi.UI.Formlar.Raporlar
         {
             Text = "Satış Raporu";
             ArayuzuOlustur();
+
+            // Şeridin "Raporlar" sekmesinde görünecek işlemler (IEkranIslemleri)
+            Islemler = new List<EkranIslemi>
+            {
+                new("Raporu Getir", "Refresh", Getir, "Rapor"),
+                new("Excel'e Aktar", "ExportToXLSX", () => DisaAktarma.Excel(tablo, this, RaporBasligi), "Dışa Aktar"),
+                new("PDF'e Aktar", "ExportToPDF", () => DisaAktarma.Pdf(tablo, this, RaporBasligi), "Dışa Aktar")
+            };
         }
+
+        public IReadOnlyList<EkranIslemi> Islemler { get; }
+
+        public string SeritSekmesi => "Raporlar";
 
         private void ArayuzuOlustur()
         {
@@ -58,23 +71,16 @@ namespace SanatMerkezi.UI.Formlar.Raporlar
             dtBaslangic.EditValue = DateTime.Today.AddDays(-30);
             dtBitis.EditValue = DateTime.Today;
 
-            Ekle(new LabelControl { Text = "Başlangıç" }, 60);
-            Ekle(dtBaslangic, 120);
-            Ekle(new LabelControl { Text = "Bitiş" }, 32);
-            Ekle(dtBitis, 120);
+            Ekle(new LabelControl { Text = "Başlangıç" }, 80);
+            Ekle(dtBaslangic, 150);
+            Ekle(new LabelControl { Text = "Bitiş" }, 44);
+            Ekle(dtBitis, 150);
 
-            var btnGetir = (SimpleButton)Ekle(new SimpleButton { Text = "Raporu getir" }, 130);
+            var btnGetir = (SimpleButton)Ekle(new SimpleButton { Text = "Raporu getir" }, 150);
             btnGetir.ImageOptions.ImageUri.Uri = "Refresh;Size16x16";
             btnGetir.Click += (gonderen, e) => Getir();
 
-            x += 24;
-            var btnExcel = (SimpleButton)Ekle(new SimpleButton { Text = "Excel'e Aktar" }, 140);
-            btnExcel.ImageOptions.ImageUri.Uri = "ExportToXLSX;Size16x16";
-            btnExcel.Click += (gonderen, e) => DisaAktarma.Excel(tablo, this, RaporBasligi);
-
-            var btnPdf = (SimpleButton)Ekle(new SimpleButton { Text = "PDF'e Aktar" }, 140);
-            btnPdf.ImageOptions.ImageUri.Uri = "ExportToPDF;Size16x16";
-            btnPdf.Click += (gonderen, e) => DisaAktarma.Pdf(tablo, this, RaporBasligi);
+            // Excel'e / PDF'e Aktar düğmeleri şeridin "Raporlar" sekmesinde (IEkranIslemleri)
 
             // ---------- Tablo ----------
             tablo.Dock = DockStyle.Fill;
@@ -87,6 +93,7 @@ namespace SanatMerkezi.UI.Formlar.Raporlar
             gorunum.OptionsView.ShowFooter = true;                  // en altta genel toplam satırı
             gorunum.OptionsBehavior.AutoExpandAllGroups = true;     // gruplar açık gelsin
             gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
+            Tema.TabloStili(gorunum);
 
             var merkez = Sutun(nameof(EtkinlikSatisOzeti.Merkez), "Merkez");
             merkez.GroupIndex = 0;                                  // merkeze göre grupla
